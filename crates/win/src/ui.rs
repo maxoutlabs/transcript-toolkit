@@ -22,10 +22,8 @@ use ttk_core::update;
 use ttk_core::vault;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
-use windows_sys::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
 use windows_sys::Win32::System::Com::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, SetProcessWorkingSetSize};
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 use windows_sys::Win32::UI::Controls::*;
@@ -341,6 +339,9 @@ struct App {
     /// The project every tab is limited to, if one is chosen: its id in the index, and its folder, which
     /// finds it again after a rescan numbers the projects anew.
     proj_sel: Option<u32>,
+    /// Which chats are in the chosen project, for the index it was worked out on: kept, because the chat
+    /// filter asks on every key typed and finding a project's folders reads the disk.
+    held: Option<(std::sync::Weak<Index>, u32, Arc<Vec<bool>>)>,
     proj_root: Option<String>,
     /// The project each row of the project box stands for.
     proj_items: Vec<Option<u32>>,
@@ -382,7 +383,6 @@ struct App {
     chat_gen: u32,
     preview_gen: u32,
     sel_pending: [bool; 6],
-    tz_ms: i64,
     current_file: Option<u32>,
     current_chat: Option<u32>,
     busy_restore: bool,
@@ -866,7 +866,9 @@ unsafe fn layout() {
     mv(a.chat_find, rx + 292, y0, rw - 292, 22);
     mv(a.chat_prev, rx, y0 + 26, 72, 24);
     mv(a.chat_next, rx + 76, y0 + 26, 72, 24);
-    mv(a.chat_info, rx + 156, y0 + 31, (rw - 156 - 332).max(0), 16);
+    // The prompt count only where it has room to be read: a few letters and an ellipsis say nothing.
+    let info_w = rw - 156 - 332;
+    mv(a.chat_info, rx + 156, y0 + 31, if info_w < 80 { 0 } else { info_w }, 16);
     mv(a.chat_continue, x1 - 324, y0 + 26, 90, 24);
     mv(a.chat_resume, x1 - 230, y0 + 26, 76, 24);
     mv(a.chat_copy, x1 - 150, y0 + 26, 62, 24);
@@ -1097,46 +1099,26 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{} {}", commas(n), if n == 1 { one } else { many })
 }
 
+/// (year, month, day, hour, minute) in UTC: the date of a day number, not a moment on the clock.
 fn civil(ms: i64) -> (i64, i64, i64, i64, i64) {
-    let secs = ms.div_euclid(1000);
-    let days = secs.div_euclid(86400);
-    let t = secs.rem_euclid(86400);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    (y, m, d, t / 3600, (t % 3600) / 60)
+    ttk_core::when::civil_utc(ms)
 }
 
-fn when(a: &App, ms: i64) -> String {
+fn when(ms: i64) -> String {
     if ms <= 0 {
         return "-".to_string();
     }
-    let (y, m, d, h, min) = civil(ms + a.tz_ms);
+    let (y, m, d, h, min) = ttk_core::when::civil(ms);
     format!("{y:04}-{m:02}-{d:02} {h:02}:{min:02}")
 }
 
-fn date(a: &App, ms: i64) -> String {
-    let (_, m, d, _, _) = civil(ms + a.tz_ms);
+fn date(ms: i64) -> String {
+    let (_, m, d, _, _) = ttk_core::when::civil(ms);
     format!("{m:02}-{d:02}")
 }
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
-}
-
-unsafe fn local_offset() -> i64 {
-    let mut ft: FILETIME = std::mem::zeroed();
-    GetSystemTimeAsFileTime(&mut ft);
-    let mut lf: FILETIME = std::mem::zeroed();
-    FileTimeToLocalFileTime(&ft, &mut lf);
-    let v = |f: FILETIME| ((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64;
-    (v(lf) - v(ft)) / 10_000
 }
 
 fn matches(hay: &str, terms: &[String]) -> bool {
@@ -1485,7 +1467,8 @@ unsafe fn update_note() {
 // ---------------------------------------------------------------- the grid of days and the bar
 
 const DAY_MS: i64 = 86_400_000;
-const DAYS_HINT: &str = "Chats per day. Click a day to list its chats.";
+// Short enough to fit beside the checkbox at the smallest window size.
+const DAYS_HINT: &str = "Click a day to list its chats.";
 
 const fn rgb(r: u32, g: u32, b: u32) -> u32 {
     r | (g << 8) | (b << 16)
@@ -1497,8 +1480,10 @@ const C_DAY_SOME: u32 = rgb(0, 0, 255);
 const C_DAY_MORE: u32 = rgb(0, 0, 128);
 
 /// The days since 1970 of a time, in local time.
-fn local_day(ms: i64, tz: i64) -> i64 {
-    (ms + tz).div_euclid(DAY_MS)
+/// The day number of a moment in local time, with the offset in force at that moment: a chat from before a
+/// change to or from daylight saving time is on the day it was on then.
+fn local_day(ms: i64) -> i64 {
+    (ms + ttk_core::when::offset_minutes(ms) * 60_000).div_euclid(DAY_MS)
 }
 
 /// Monday is 0. 1 January 1970 was a Thursday.
@@ -1537,7 +1522,7 @@ unsafe fn grid(h: HWND) -> Grid {
     GetClientRect(h, &mut rc);
     let (cell, step) = (a.s(7), a.s(9));
     let weeks = (((rc.right - a.s(LEGEND_W)) / step).max(1) as i64).min(53);
-    let today = local_day(ttk_core::paths::now_ms(), a.tz_ms);
+    let today = local_day(ttk_core::paths::now_ms());
     let first = today - weekday(today) - (weeks - 1) * 7;
     Grid { first, today, weeks, cell, step }
 }
@@ -1642,7 +1627,7 @@ unsafe extern "system" fn days_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
                     Some(d) => {
                         let (y, mo, dd, _, _) = civil(d * DAY_MS);
                         let n = a.day_counts.get(&d).copied().unwrap_or(0);
-                        let name = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][weekday(d) as usize];
+                        let name = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][weekday(d) as usize];
                         format!("{name} {y:04}-{mo:02}-{dd:02}: {}", plural(n as usize, "chat", "chats"))
                     }
                     None => DAYS_HINT.to_string(),
@@ -1660,7 +1645,11 @@ unsafe extern "system" fn days_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             0
         }
         WM_SETCURSOR => {
-            let busy = a.day_hover.is_some_and(|d| a.day_counts.contains_key(&d));
+            // Where the pointer is now: the last hover can be stale after the grid scrolled or was refilled.
+            let mut pt = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut pt);
+            ScreenToClient(h, &mut pt);
+            let busy = day_at(&grid(h), pt.x, pt.y).is_some_and(|d| a.day_counts.contains_key(&d));
             SetCursor(LoadCursorW(null_mut(), if busy { IDC_HAND } else { IDC_ARROW }));
             1
         }
@@ -1791,6 +1780,20 @@ fn chats_in(ix: &Index, proj: Option<u32>) -> Option<Vec<bool>> {
     let p = &ix.projects[proj? as usize];
     let scope = ttk_core::project::at(Path::new(&p.root));
     Some(ix.sessions.iter().map(|s| scope.holds(s)).collect())
+}
+
+/// `chats_in` for the chosen project, worked out once per project choice and index.
+unsafe fn held_now(ix: &Arc<Index>) -> Option<Arc<Vec<bool>>> {
+    let a = app();
+    let proj = a.proj_sel?;
+    if let Some((of, p, v)) = &a.held {
+        if *p == proj && std::sync::Weak::ptr_eq(of, &Arc::downgrade(ix)) && v.len() == ix.sessions.len() {
+            return Some(v.clone());
+        }
+    }
+    let v = Arc::new(chats_in(ix, Some(proj))?);
+    a.held = Some((Arc::downgrade(ix), proj, v.clone()));
+    Some(v)
 }
 
 fn rec_wanted(e: &scan::Entry, noise: bool) -> bool {
@@ -1990,7 +1993,7 @@ unsafe fn on_preview(e: u32, v: Vec<Version>) {
                     &entry.path[entry.name..],
                     last.q.name(),
                     plural(lines, "line", "lines"),
-                    when(a, last.ts),
+                    when(last.ts),
                     agents::get(s.agent).name,
                     s.title
                 ),
@@ -2247,13 +2250,12 @@ unsafe fn refresh_chats() {
     let Some(ix) = a.ix.clone() else { return };
     let t = terms(&text_of(a.chat_filter));
     let subs = checked(a.chat_sub);
-    let held = chats_in(&ix, a.proj_sel);
-    let tz = a.tz_ms;
+    let held = held_now(&ix);
     let in_scope = |i: usize, s: &scan::Session| (subs || !s.sub) && held.as_ref().is_none_or(|h| h[i]);
     // The grid counts every chat in scope, whatever the filter says, so it still shows the other days.
     a.day_counts.clear();
     for (_, s) in ix.sessions.iter().enumerate().filter(|(i, s)| in_scope(*i, s)) {
-        *a.day_counts.entry(local_day(s.when(), tz)).or_default() += 1;
+        *a.day_counts.entry(local_day(s.when())).or_default() += 1;
     }
     let mut busy: Vec<u32> = a.day_counts.values().copied().collect();
     ttk_core::sort::by_key(&mut busy, |n| *n);
@@ -2266,7 +2268,7 @@ unsafe fn refresh_chats() {
         .enumerate()
         .filter(|(i, s)| {
             let kept = if vault::is_kept(&s.file) { " kept" } else { "" };
-            let (y, m, d, _, _) = civil(s.when() + tz);
+            let (y, m, d, _, _) = ttk_core::when::civil(s.when());
             in_scope(*i, s)
                 && matches(
                     &format!("{} {} {} {}{kept} {y:04}-{m:02}-{d:02}", s.title, s.project, s.cwd, agents::get(s.agent).name).to_lowercase(),
@@ -2344,7 +2346,7 @@ unsafe fn chat_doc(
     doc.push(
         &format!(
             "Last active {} \u{b7} {} \u{b7} {}",
-            when(a, s.when()),
+            when(s.when()),
             prompt_count(blocks),
             plural(compactions, "compaction", "compactions")
         ),
@@ -2397,13 +2399,24 @@ unsafe fn chat_doc(
         doc.tag = TAG_NONE;
     }
     let mut last = None;
-    // Whether the output that follows belongs to a call the user opened on its own.
-    let mut opened = false;
-    for (bi, b) in blocks.iter().enumerate() {
-        if b.kind == B::Tool {
-            opened = a.open_calls.contains(&(bi as u32));
+    // A call the user opened on its own shows its input and output right under it. Calls made together have
+    // all their output logged after the last of them, so each piece is moved up to the call it answers.
+    let of = chat::calls_of(blocks);
+    let opened = |bi: usize| !details && blocks[bi].kind == B::Detail && of[bi] != chat::NO_CALL && a.open_calls.contains(&of[bi]);
+    let mut under: HashMap<u32, Vec<usize>> = HashMap::new();
+    for bi in (0..blocks.len()).filter(|&bi| opened(bi)) {
+        under.entry(of[bi]).or_default().push(bi);
+    }
+    let mut order: Vec<usize> = Vec::with_capacity(blocks.len());
+    for bi in (0..blocks.len()).filter(|&bi| !opened(bi)) {
+        order.push(bi);
+        if let Some(v) = under.get(&(bi as u32)) {
+            order.extend(v);
         }
-        if !chat::visible(b, details || (opened && b.kind == B::Detail), think) {
+    }
+    for bi in order {
+        let b = &blocks[bi];
+        if !chat::visible(b, details || opened(bi), think) {
             continue;
         }
         // Spacers and headers stay untagged, so jumping to a block lands on its text.
@@ -2594,6 +2607,8 @@ unsafe fn export_chat() {
         return;
     }
     let (level, format) = if pick == PAGE { (Level::All, Format::Html) } else { (Level::EACH[pick as usize - 1], Format::Markdown) };
+    // The save dialog lets messages through, and a rescan finishing meanwhile can replace the loaded chat.
+    let blocks = a.blocks.clone();
     let filter = match format {
         Format::Markdown => "Markdown|*.md|All files|*.*|",
         Format::Html => "Web page|*.html|All files|*.*|",
@@ -2601,7 +2616,7 @@ unsafe fn export_chat() {
     let Some(p) = save_dialog(&format!("{}.{}", s.title, format.extension()), filter, format.extension(), None) else { return };
     let hide = checked(a.chat_redact);
     let short: String = s.id().chars().take(8).collect();
-    let e = export::write(s, &short, &a.blocks, level, format, if hide { a.redactor.as_ref() } else { None }, now_ms());
+    let e = export::write(s, &short, &blocks, level, format, if hide { a.redactor.as_ref() } else { None }, now_ms());
     if std::fs::write(&p, &e.text).is_err() {
         msg("Could not write the file.", MB_ICONERROR);
         return;
@@ -2764,7 +2779,7 @@ unsafe fn chat_dblclick(view: HWND) {
         return;
     }
     let call = a.blocks.get(tag as usize).filter(|b| b.kind == B::Tool);
-    let has_output = a.blocks.get(tag as usize + 1).is_some_and(|b| b.kind == B::Detail);
+    let has_output = call.is_some() && chat::calls_of(&a.blocks).iter().zip(&a.blocks).any(|(&c, b)| c == tag && b.kind == B::Detail);
     if view == a.chat_view && call.is_some() && has_output && !checked(a.chat_tools) {
         if !a.open_calls.remove(&tag) {
             a.open_calls.insert(tag);
@@ -2824,10 +2839,9 @@ unsafe fn run_search() {
     };
     set_text(a.find_info, &doing);
     let hwnd = Ptr(a.hwnd);
-    let proj = a.proj_sel;
+    let held = held_now(&ix);
     std::thread::spawn(move || {
-        let only = chats_in(&ix, proj);
-        let only = only.as_deref();
+        let only = held.as_deref().map(Vec::as_slice);
         let r = if prompts {
             search::prompts(&ix.sessions, only, &q, &gen, mine)
         } else {
@@ -3015,7 +3029,7 @@ unsafe fn fill_update() {
     let (button, note) = match (&a.update_found, known) {
         (_, false) => ("Check now", "This build does not say where it was published.".to_string()),
         (Some(r), true) => ("Open page", format!("Version {} is available.", r.version)),
-        (None, true) if s.last_update_check > 0 => ("Check now", format!("Last checked {}.", when(a, s.last_update_check))),
+        (None, true) if s.last_update_check > 0 => ("Check now", format!("Last checked {}.", when(s.last_update_check))),
         (None, true) => ("Check now", "Asks GitHub for the latest release. Nothing else is sent.".to_string()),
     };
     set_text(a.set_update_now, button);
@@ -3118,7 +3132,7 @@ unsafe fn fill_settings() {
     }
     let iv = INTERVALS.iter().position(|&m| m >= s.interval_min).unwrap_or(1);
     SendMessageW(a.set_interval, CB_SETCURSEL_, iv, 0);
-    let last = if s.last_backup > 0 { when(a, s.last_backup) } else { "never".to_string() };
+    let last = if s.last_backup > 0 { when(s.last_backup) } else { "never".to_string() };
     let detail = match &a.vault_report {
         Some(r) => {
             format!("{} in the vault, {} with no original.", plural(r.kept + r.orphan_total(), "file", "files"), commas(r.orphan_total()))
@@ -3422,7 +3436,7 @@ unsafe fn disp_text(id: isize, row: usize, col: i32) -> String {
                 0 => e.path[e.name..].to_string(),
                 1 => rel_dir(ix, e, a.proj_sel.is_none()),
                 2 => agents::get(e.agent).name.to_string(),
-                3 => when(a, e.last),
+                3 => when(e.last),
                 4 => e.q.name().to_string(),
                 _ => if e.deleted {
                     "deleted by agent"
@@ -3452,7 +3466,7 @@ unsafe fn disp_text(id: isize, row: usize, col: i32) -> String {
             let Some(v) = n.checked_sub(1 + row).and_then(|i| a.versions.get(i)) else { return String::new() };
             let Some(s) = ix.sessions.get(v.session as usize) else { return String::new() };
             match col {
-                0 => when(a, v.ts),
+                0 => when(v.ts),
                 1 => agents::get(s.agent).name.to_string(),
                 2 => v.label.to_string(),
                 3 => v.q.name().to_string(),
@@ -3466,14 +3480,14 @@ unsafe fn disp_text(id: isize, row: usize, col: i32) -> String {
                 0 => s.title.clone(),
                 1 => s.project.clone(),
                 2 => agents::get(s.agent).name.to_string(),
-                _ => date(a, s.when()),
+                _ => date(s.when()),
             }
         }
         ID_FIND_LIST => {
             let Some(h) = a.hits.get(row) else { return String::new() };
             let Some(s) = ix.sessions.get(h.session as usize) else { return String::new() };
             match col {
-                0 => when(a, if h.ts > 0 { h.ts } else { s.when() }),
+                0 => when(if h.ts > 0 { h.ts } else { s.when() }),
                 1 => agents::get(s.agent).name.to_string(),
                 2 => s.title.clone(),
                 _ => {
@@ -4304,12 +4318,14 @@ pub unsafe fn run() {
     a.rec_sort = Sort { col: 9, desc: false };
     a.file_sort = Sort { col: 0, desc: true };
     a.chat_sort = Sort { col: 3, desc: true };
-    a.tz_ms = local_offset();
     a.search_gen = Arc::new(AtomicU32::new(0));
     a.redactor = Some(Redactor::new());
     a.taskbar_created = RegisterWindowMessageW(w("TaskbarCreated").as_ptr());
     APP = Box::into_raw(a);
     let a = app();
+    // The window measured its frame while it was being created, before the app could answer; measure it again
+    // now, so the client area is the whole window from the first paint.
+    SetWindowPos(hwnd, null_mut(), 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     build(a);
     set_check(a.chat_redact, st.redact);
     set_check(a.rec_noise, st.noise);

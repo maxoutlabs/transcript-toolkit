@@ -29,7 +29,7 @@ When `ttk continue` or the app's Continue button starts an agent, that agent sen
 
 ## Secret masking
 
-`ttk` masks API keys, tokens, passwords, private keys, email addresses and your user name in everything it prints, and in briefs written for other agents. The app masks the same things when **Hide secrets** is on. Detection is by pattern, so it misses secrets with no recognisable shape. Read anything before you share it.
+`ttk` masks API keys, tokens, passwords, private keys, email addresses and your user name in the chats and file versions it prints or exports, in `ttk doctor`'s report, and in briefs written for other agents. `ttk restore` writes a file back exactly as it was, secrets included. The app masks the same things when **Hide secrets** is on. Detection is by pattern, so it misses secrets with no recognisable shape. Read anything before you share it.
 
 ## Reporting a vulnerability
 

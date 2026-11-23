@@ -160,6 +160,30 @@ pub struct Index {
 
 pub use crate::paths::{data_dir as app_dir, home};
 
+/// Whether a path's file system ignores the case of names: Windows paths always do, and on Windows and macOS
+/// every path does. Linux tells `Makefile` from `makefile`.
+fn ignores_case(p: &str) -> bool {
+    cfg!(any(windows, target_os = "macos")) || p.as_bytes().get(1) == Some(&b':') || p.contains('\\')
+}
+
+/// Whether two paths, as `normalize` writes them, name the same file.
+pub fn same_file(a: &str, b: &str) -> bool {
+    if ignores_case(a) || ignores_case(b) {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
+}
+
+/// The key a path is listed under: one key for every spelling of the same file.
+pub fn path_key(p: &str) -> String {
+    if ignores_case(p) {
+        p.to_ascii_lowercase()
+    } else {
+        p.to_string()
+    }
+}
+
 /// Turns any path spelling found in a log into one canonical form, or None if it isn't usable.
 pub fn normalize(raw: &str) -> Option<String> {
     let s = raw.trim();
@@ -382,7 +406,7 @@ fn discover(extra: &[String], src: &mut Vec<Source>) -> Vec<(PathBuf, Option<u8>
         }
     }
     let mut seen = HashSet::new();
-    out.retain(|(p, _)| seen.insert(p.to_string_lossy().to_lowercase()));
+    out.retain(|(p, _)| seen.insert(path_key(&p.to_string_lossy())));
     out
 }
 
@@ -566,7 +590,7 @@ pub fn index(cat: Catalog) -> Index {
     for (si, s) in sessions.iter().enumerate() {
         for (ei, ev) in s.evs.iter().enumerate() {
             let lower = ev.path.to_lowercase();
-            let n = *map.entry(lower.clone()).or_insert_with(|| {
+            let n = *map.entry(path_key(&ev.path)).or_insert_with(|| {
                 let name = ev.path.rfind(['\\', '/']).map(|i| i + 1).unwrap_or(0);
                 let noise = scratch(&lower, &s.cwd);
                 entries.push(Entry {
@@ -922,4 +946,15 @@ pub fn clear_caches() {
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_counts_only_where_the_file_system_counts_it() {
+        assert!(same_file(r"C:\w\app\Makefile", r"c:\W\APP\makefile"), "Windows paths ignore case everywhere");
+        assert_eq!(path_key(r"C:\W\A.py"), r"c:\w\a.py");
+        let unix = same_file("/w/app/Makefile", "/w/app/makefile");
+        assert_eq!(unix, cfg!(any(windows, target_os = "macos")), "Linux tells them apart");
+        assert!(same_file("/w/app/a.py", "/w/app/a.py"));
+    }
+}

@@ -77,6 +77,23 @@ pub fn plain_command(cmd: &str) -> bool {
 pub const TARGETS: [(&str, &str); 5] =
     [("Claude Code", "claude"), ("Codex", "codex"), ("Cursor", "cursor-agent"), ("Gemini CLI", "gemini"), ("Copilot CLI", "copilot")];
 
+/// The agent a name given by the user means: its program or the first word of its name (`claude`, `cursor`,
+/// `cursor-agent`), or the start of exactly one of those. Err lists the agents the start could mean.
+pub fn target(want: &str) -> Result<(&'static str, &'static str), Vec<&'static str>> {
+    let want = want.trim().to_lowercase();
+    let keys = |(name, program): &(&'static str, &'static str)| {
+        [program.to_string(), name.split(' ').next().unwrap_or(name).to_lowercase(), name.to_lowercase()]
+    };
+    if let Some(t) = TARGETS.iter().find(|t| keys(t).contains(&want)) {
+        return Ok(*t);
+    }
+    let hits: Vec<&(&str, &str)> = TARGETS.iter().filter(|t| !want.is_empty() && keys(t).iter().any(|k| k.starts_with(&want))).collect();
+    match hits.as_slice() {
+        [one] => Ok(**one),
+        _ => Err(hits.iter().map(|t| t.1).collect()),
+    }
+}
+
 /// True if a shell would find `program` on the PATH.
 pub fn on_path(program: &str) -> bool {
     let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ".ps1"] } else { &[""] };
@@ -116,6 +133,18 @@ mod tests {
         // Cargo itself is always on the PATH while the tests run.
         assert!(on_path("cargo"));
         assert!(!on_path("no-such-program-ttk-test"));
+    }
+
+    #[test]
+    fn an_agent_is_named_exactly_or_by_a_start_that_fits_one() {
+        assert_eq!(target("claude").map(|t| t.1), Ok("claude"));
+        assert_eq!(target("Cursor").map(|t| t.1), Ok("cursor-agent"));
+        assert_eq!(target("cursor-agent").map(|t| t.1), Ok("cursor-agent"));
+        assert_eq!(target("gem").map(|t| t.1), Ok("gemini"));
+        assert_eq!(target("copilot cli").map(|t| t.1), Ok("copilot"));
+        assert_eq!(target("c"), Err(vec!["claude", "codex", "cursor-agent", "copilot"]), "a start that fits several");
+        assert_eq!(target("co"), Err(vec!["codex", "copilot"]));
+        assert_eq!(target("emacs"), Err(vec![]));
     }
 
     #[test]

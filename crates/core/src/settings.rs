@@ -62,7 +62,7 @@ impl Default for Settings {
 
 pub const INTERVALS: [u32; 5] = [5, 15, 60, 360, 1440];
 
-static CURRENT: Mutex<Option<Settings>> = Mutex::new(None);
+static CURRENT: Mutex<Option<(Settings, Option<std::time::SystemTime>)>> = Mutex::new(None);
 
 fn path() -> PathBuf {
     data_dir().join("settings.txt")
@@ -146,13 +146,27 @@ fn render(s: &Settings) -> String {
     t
 }
 
-/// The current settings, read from disk the first time.
-pub fn get() -> Settings {
-    let mut g = CURRENT.lock().unwrap();
-    g.get_or_insert_with(|| parse(&std::fs::read_to_string(path()).unwrap_or_default())).clone()
+/// When the settings file was last written, to notice a change made by another process.
+fn stamp() -> Option<std::time::SystemTime> {
+    std::fs::metadata(path()).and_then(|m| m.modified()).ok()
 }
 
-/// Changes settings and saves them right away.
+/// The current settings. They are read from disk again whenever the file has changed, so a choice made with
+/// `ttk` while the app runs is seen by the app, and is not undone by its next save.
+pub fn get() -> Settings {
+    let now = stamp();
+    let mut g = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+    match &*g {
+        Some((s, at)) if *at == now => s.clone(),
+        _ => {
+            let s = parse(&std::fs::read_to_string(path()).unwrap_or_default());
+            *g = Some((s.clone(), now));
+            s
+        }
+    }
+}
+
+/// Changes settings and saves them right away. The change is made to what is on disk at that moment.
 pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     let mut s = get();
     f(&mut s);
@@ -163,7 +177,7 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     if std::fs::write(&tmp, render(&s)).is_ok() && std::fs::rename(&tmp, path()).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
-    *CURRENT.lock().unwrap() = Some(s.clone());
+    *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = Some((s.clone(), stamp()));
     s
 }
 

@@ -64,7 +64,7 @@ fn index(buf: &[u8], s: &mut Session) {
         p.ancestors().find(|a| a.file_name().is_some_and(|n| n == "projects")).and_then(|a| a.parent()).map(Path::to_path_buf)
     };
     let stem = Path::new(&s.file).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
-    s.sub = s.file.contains("subagents");
+    s.sub = crate::agents::in_subagents_folder(&s.file);
     let mut rank = 0;
     let mut seen = HashSet::new();
     for (off, l) in lines(buf) {
@@ -273,11 +273,11 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
                     chat::push(out, B::Think, t.to_string());
                 }
             }
-            "tool_use" => chat::tool(st, out, b["name"].as_str().unwrap_or("tool"), &b["input"]),
+            "tool_use" => chat::tool_call(st, out, b["name"].as_str().unwrap_or("tool"), &b["input"], b["id"].as_str()),
             "tool_result" if !st.lite => {
                 let t = chat::result_text(&b["content"]);
                 if !t.trim().is_empty() {
-                    chat::push(out, B::Detail, t);
+                    chat::call_output(st, out, b["tool_use_id"].as_str(), t);
                 }
             }
             _ => {}

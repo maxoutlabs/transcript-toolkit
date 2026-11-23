@@ -152,7 +152,7 @@ pub(crate) fn add_body(body: &str) -> String {
 }
 
 pub(crate) fn same_path(raw: &str, path: &str) -> bool {
-    normalize(raw).is_some_and(|p| p.eq_ignore_ascii_case(path))
+    normalize(raw).is_some_and(|p| crate::scan::same_file(&p, path))
 }
 
 /// Applies a string replacement, tolerating CRLF differences between the log and the file.
@@ -256,7 +256,13 @@ impl Stitch {
     }
 }
 
+/// Every version of a file that the logs hold, oldest first. A file the rebuild failed on before is skipped,
+/// and a failure now costs only this file (see `guard`).
 pub fn replay(ix: &Index, e: &Entry) -> Vec<Version> {
+    crate::guard::run(crate::guard::file_key(&e.lower), || rebuild(ix, e)).unwrap_or_default()
+}
+
+fn rebuild(ix: &Index, e: &Entry) -> Vec<Version> {
     let mut out: Vec<Version> = Vec::new();
     let mut cur: Option<Arc<String>> = None;
     let mut q = Q::None;
@@ -388,8 +394,9 @@ pub fn replay(ix: &Index, e: &Entry) -> Vec<Version> {
     out
 }
 
+/// The best version's quality, and whether the file ends deleted. The caller guards it.
 pub fn summary(ix: &Index, e: &Entry) -> (Q, bool) {
-    let v = replay(ix, e);
+    let v = rebuild(ix, e);
     let q = v.iter().rev().find(|x| x.text.is_some()).map(|x| x.q).unwrap_or(Q::None);
     (q, v.last().is_some_and(|x| x.text.is_none()))
 }

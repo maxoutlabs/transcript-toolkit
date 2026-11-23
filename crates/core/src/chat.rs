@@ -54,6 +54,7 @@ pub const CUT: u8 = 4;
 /// The agent's own log keeps only the start of this text. Unlike `CUT`, the rest exists nowhere on disk.
 pub const SHORTENED: u8 = 8;
 
+#[derive(Clone)]
 pub struct Block {
     pub kind: B,
     pub text: String,
@@ -62,11 +63,19 @@ pub struct Block {
     /// When the log line was written, in unix milliseconds. Zero when the log has no timestamps.
     pub ts: i64,
     pub flags: u8,
+    /// For a call's output: the block of the call it answers, when the log names the call. Calls made
+    /// together are logged before any of their results, so the block before an output is not always its call.
+    pub call: u32,
 }
+
+/// `Block::call` when the log does not say which call an output answers.
+pub const NO_CALL: u32 = u32::MAX;
 
 /// What a reader carries from line to line.
 #[derive(Default)]
 pub struct State {
+    /// Where each call is in the blocks, by the id the log gives it.
+    pub calls: HashMap<String, u32>,
     /// Skip tool output and reasoning. This is how the conversation store is built.
     pub lite: bool,
     /// Record ids already shown, for logs that repeat records.
@@ -81,7 +90,48 @@ pub struct State {
 pub const COMPACT_NOTE: &str = "Compacted. The agent continued from a summary of the messages above.";
 
 pub fn push(out: &mut Vec<Block>, kind: B, text: String) {
-    out.push(Block { kind, text, off: 0, ts: 0, flags: 0 });
+    out.push(Block { kind, text, off: 0, ts: 0, flags: 0, call: NO_CALL });
+}
+
+/// A tool call that the log gives an id, so that its output can be matched to it later.
+pub fn tool_call(st: &mut State, out: &mut Vec<Block>, name: &str, input: &Value, id: Option<&str>) {
+    let at = out.len() as u32;
+    tool(st, out, name, input);
+    if let Some(id) = id.filter(|i| !i.is_empty()) {
+        st.calls.insert(id.to_string(), at);
+    }
+}
+
+/// The output of the call with this id.
+pub fn call_output(st: &State, out: &mut Vec<Block>, id: Option<&str>, text: String) {
+    push(out, B::Detail, text);
+    if let (Some(b), Some(&at)) = (out.last_mut(), id.and_then(|i| st.calls.get(i))) {
+        b.call = at;
+    }
+}
+
+/// For each block, the call it is part of: a call itself, its input and its output. A block of output that
+/// does not name its call belongs to the last call before it. NO_CALL for everything else.
+pub fn calls_of(blocks: &[Block]) -> Vec<u32> {
+    let mut last = NO_CALL;
+    let mut out = Vec::with_capacity(blocks.len());
+    for (i, b) in blocks.iter().enumerate() {
+        out.push(match b.kind {
+            B::Tool => {
+                last = i as u32;
+                last
+            }
+            // Only a call that comes before it: anything else is a log that names the wrong thing.
+            B::Detail if b.call != NO_CALL && (b.call as usize) < i && blocks[b.call as usize].kind == B::Tool => b.call,
+            B::Detail => last,
+            B::User => {
+                last = NO_CALL;
+                NO_CALL
+            }
+            _ => NO_CALL,
+        });
+    }
+    out
 }
 
 fn pick_arg(input: &Value) -> String {
@@ -307,6 +357,27 @@ pub fn visible(b: &Block, details: bool, thinking: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_of_calls_made_together_goes_to_the_call_it_answers() {
+        let mut st = State::default();
+        let mut out = Vec::new();
+        push(&mut out, B::User, "look at both".into());
+        tool_call(&mut st, &mut out, "Read", &serde_json::json!({"file_path": "a.rs"}), Some("t1"));
+        tool_call(&mut st, &mut out, "Read", &serde_json::json!({"file_path": "b.rs"}), Some("t2"));
+        // The results come back together, after both calls, and in the other order.
+        call_output(&st, &mut out, Some("t2"), "fn b() {}".into());
+        call_output(&st, &mut out, Some("t1"), "fn a() {}".into());
+        // A reader that names no call: the output goes with the call just before it.
+        push(&mut out, B::Tool, "Bash: ls".into());
+        push(&mut out, B::Detail, "a.rs b.rs".into());
+        let of = calls_of(&out);
+        // Each call is followed by a block of its input.
+        assert_eq!(of, vec![NO_CALL, 1, 1, 3, 3, 3, 1, 7, 7]);
+        // A log that names a call that is not one is not believed.
+        out[6].call = 0;
+        assert_eq!(calls_of(&out)[6], 3);
+    }
 
     fn kinds(blocks: &[Block]) -> Vec<(B, u8, &str)> {
         blocks.iter().map(|b| (b.kind, b.flags, b.text.as_str())).collect()

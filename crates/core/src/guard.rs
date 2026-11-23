@@ -15,7 +15,6 @@ use crate::paths::data_dir;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::Write;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Bound to this version: a newer version gets to try everything again.
@@ -26,8 +25,8 @@ thread_local! {
     static CURRENT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-static LOGS: AtomicUsize = AtomicUsize::new(0);
-static FILES: AtomicUsize = AtomicUsize::new(0);
+/// The items skipped in this run, each once however often it is asked for.
+static SKIPPED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 fn list_path() -> std::path::PathBuf {
     data_dir().join("unreadable.txt")
@@ -52,7 +51,9 @@ pub fn file_key(path: &str) -> String {
 }
 
 fn count(key: &str) {
-    if key.split('\t').nth(1) == Some("file") { &FILES } else { &LOGS }.fetch_add(1, Ordering::Relaxed);
+    if let Ok(mut s) = SKIPPED.lock() {
+        s.get_or_insert_with(HashSet::new).insert(key.to_string());
+    }
 }
 
 fn record(key: &str) {
@@ -105,7 +106,14 @@ pub fn run<T>(key: String, f: impl FnOnce() -> T) -> Option<T> {
 /// How many logs and how many files were skipped in this run. Anything above zero is a bug in this
 /// program worth reporting: a format has something in it that this version does not handle.
 pub fn skipped() -> (usize, usize) {
-    (LOGS.load(Ordering::Relaxed), FILES.load(Ordering::Relaxed))
+    let s = SKIPPED.lock().map(|s| s.clone().unwrap_or_default()).unwrap_or_default();
+    let files = s.iter().filter(|k| k.split('\t').nth(1) == Some("file")).count();
+    (s.len() - files, files)
+}
+
+/// Whether an item is on the list of items this version failed on, and so is skipped.
+pub fn is_listed(key: &str) -> bool {
+    listed().lock().is_ok_and(|s| s.contains(key))
 }
 
 /// Forgets the list, so everything is tried again.
@@ -132,9 +140,9 @@ mod tests {
         std::panic::set_hook(quiet);
         assert_eq!(failed, None);
         assert_eq!(skipped().1, before.1 + 1);
-        // Known to fail: not tried again, and counted again as skipped.
+        // Known to fail: not tried again, and still counted once.
         assert_eq!(run(key.clone(), || 7), None);
-        assert_eq!(skipped().1, before.1 + 2);
+        assert_eq!(skipped().1, before.1 + 1);
         if let Ok(mut set) = listed().lock() {
             set.remove(&key);
         }

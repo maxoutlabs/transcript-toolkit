@@ -41,7 +41,7 @@ fn transcripts(home: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn index(buf: &[u8], s: &mut Session) {
-    s.sub = s.file.contains("subagents");
+    s.sub = crate::agents::in_subagents_folder(&s.file);
     let p = Path::new(&s.file);
     if let Some(a) = p.ancestors().find(|a| a.file_name().is_some_and(|n| n == "agent-transcripts")) {
         s.project = a.parent().map(|x| base_name(&x.to_string_lossy())).unwrap_or_default();
@@ -172,7 +172,9 @@ pub fn stamp(t: &str) -> i64 {
             0
         } else {
             let sign = if zone.starts_with('-') { -1 } else { 1 };
-            let (zh, zm) = zone[1..].split_once(':').unwrap_or((&zone[1..], "0"));
+            // A zone that does not start with a plain sign is not read, rather than cut inside a character.
+            let body = zone.strip_prefix(['+', '-'])?;
+            let (zh, zm) = body.split_once(':').unwrap_or((body, "0"));
             sign * (zh.parse::<i64>().ok()? * 60 + zm.parse::<i64>().ok()?)
         };
         let iso = format!("{:04}-{month:02}-{:02}T{h:02}:{m:02}:00", year.trim().parse::<i64>().ok()?, day.trim().parse::<i64>().ok()?);

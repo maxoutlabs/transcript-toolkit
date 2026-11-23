@@ -125,7 +125,7 @@ fn file_ops(rec: &Value, i: usize, path: &str) -> Vec<Op> {
     }
     let a = &call["arguments"];
     let cwd = rec["_cwd"].as_str().unwrap_or("");
-    if a["path"].as_str().and_then(|p| crate::scan::resolve(p, cwd)).is_none_or(|p| !p.eq_ignore_ascii_case(path)) {
+    if a["path"].as_str().and_then(|p| crate::scan::resolve(p, cwd)).is_none_or(|p| !crate::scan::same_file(&p, path)) {
         return vec![];
     }
     match call["name"].as_str().unwrap_or("") {
@@ -201,7 +201,7 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
                             chat::push(out, B::Agent, t.to_string());
                         }
                     }
-                    "toolCall" => chat::tool(st, out, b["name"].as_str().unwrap_or("tool"), &b["arguments"]),
+                    "toolCall" => chat::tool_call(st, out, b["name"].as_str().unwrap_or("tool"), &b["arguments"], b["id"].as_str()),
                     _ => {}
                 }
             }
@@ -209,7 +209,7 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
         ("message", "toolResult") if !st.lite => {
             let t = text_of(v);
             if !t.is_empty() {
-                chat::push(out, B::Detail, if m["isError"] == true { format!("Error: {t}") } else { t });
+                chat::call_output(st, out, m["toolCallId"].as_str(), if m["isError"] == true { format!("Error: {t}") } else { t });
             }
         }
         // A command the user ran themselves.

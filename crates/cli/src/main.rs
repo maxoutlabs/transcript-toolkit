@@ -324,9 +324,12 @@ fn cmd_continue(c: &Ctx) -> Done {
         ));
         return Ok(true);
     };
-    let want = target.to_lowercase();
-    let Some(&(name, program)) = handoff::TARGETS.iter().find(|(n, p)| p.starts_with(&want) || n.to_lowercase().starts_with(&want)) else {
-        return Err(format!("Unknown `--in {target}`. Use claude, codex, cursor, gemini or copilot."));
+    let (name, program) = match handoff::target(target) {
+        Ok(t) => t,
+        Err(could) if could.len() > 1 => {
+            return Err(format!("`--in {target}` could be {}. Say which.", could.join(" or ")));
+        }
+        Err(_) => return Err(format!("Unknown `--in {target}`. Use claude, codex, cursor, gemini or copilot.")),
     };
     if !handoff::on_path(program) {
         return Err(format!("{name} is not installed, or `{program}` is not on your PATH."));
@@ -364,7 +367,10 @@ fn kind_name(k: ttk_core::chat::B) -> &'static str {
 }
 
 fn cmd_find(c: &Ctx) -> Done {
-    let query = c.args.pos.join(" ");
+    // The shell takes the quotes off `ttk find "exact phrase"`, so a word with a space in it is put back in
+    // quotes: it is one phrase, as the help says.
+    let query = c.args.pos.iter().map(|w| if w.contains(char::is_whitespace) && !w.contains('"') { format!("\"{w}\"") } else { w.clone() });
+    let query = query.collect::<Vec<_>>().join(" ");
     if find::terms(&query).is_empty() {
         return Err("Say what to look for: ttk find <words>".to_string());
     }
@@ -635,15 +641,30 @@ fn cmd_doctor(c: &Ctx) -> Done {
     t.push_str(&format!("This run read {} and took {} ms.\n", plural(c.cat.read as u64, "changed log", "changed logs"), c.cat.millis));
     let (logs_skipped, files_skipped) = scan::skipped();
     if logs_skipped + files_skipped > 0 {
-        t.push_str(&format!("{} could not be read and {} skipped. That is a bug in ttk: please report it, with the output of `ttk doctor --shape <file>`.\n", plural(logs_skipped as u64, "log", "logs"), if logs_skipped == 1 { "was" } else { "were" }));
+        let mut what = Vec::new();
+        if logs_skipped > 0 {
+            what.push(plural(logs_skipped as u64, "log", "logs"));
+        }
+        if files_skipped > 0 {
+            what.push(format!("the history of {}", plural(files_skipped as u64, "file", "files")));
+        }
+        let verb = if logs_skipped + files_skipped == 1 { "was" } else { "were" };
+        t.push_str(&format!(
+            "{} could not be read and {verb} skipped. That is a bug in ttk: please report it, with the output of \
+             `ttk doctor --shape <file>` for the log. The list is unreadable.txt in the data folder; `ttk doctor --rebuild` \
+             tries everything on it again.\n",
+            what.join(" and ")
+        ));
     }
     t.push_str("\nRebuild the caches from the logs: ttk doctor --rebuild\nDescribe a log's structure without its content, for a bug report: ttk doctor --shape <file>");
-    out(&t);
+    // This output is meant to be pasted into a bug report, so the user name in its folders is masked.
+    out(&ttk_core::redact::Redactor::new().clean(&t).0);
     Ok(true)
 }
 
 fn run() -> Done {
-    let args = Args::parse(std::env::args().skip(1).collect())?;
+    // An argument that is not valid Unicode is read with the unreadable parts replaced, rather than ending ttk.
+    let args = Args::parse(std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect())?;
     if args.has("version") || args.cmd == "version" {
         out(&format!("ttk {VERSION}"));
         return Ok(true);
@@ -655,10 +676,10 @@ fn run() -> Done {
     if args.cmd == "demo" {
         return demo::run(&args);
     }
-    if args.get("out").is_some() && args.cmd != "export" {
-        return Err(
-            "--out works with `ttk export`. To write a version of a file somewhere else: ttk restore <path> --v N --to <file>".to_string()
-        );
+    // Before reading every log, which can take a while.
+    if !args.cmd.is_empty() && !args::is_command(&args.cmd) {
+        let words = std::iter::once(args.cmd.as_str()).chain(args.pos.iter().map(String::as_str)).collect::<Vec<_>>().join(" ");
+        return Err(format!("Unknown command `{}`. To search past chats: ttk find {words}\nAll commands: ttk help", args.cmd));
     }
     if let Some(d) = args.get("dir") {
         std::env::set_current_dir(d).map_err(|e| format!("Could not use --dir {d}: {e}"))?;
@@ -688,7 +709,7 @@ fn run() -> Done {
         "file" => file::run(c, false),
         "restore" => file::run(c, true),
         "doctor" => cmd_doctor(&c),
-        other => Err(format!("Unknown command `{other}`. To search past chats: ttk find {other}\nAll commands: ttk help")),
+        other => Err(format!("Unknown command `{other}`. All commands: ttk help")),
     };
     refresh_vault(now);
     done

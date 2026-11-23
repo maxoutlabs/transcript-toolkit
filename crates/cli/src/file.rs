@@ -144,7 +144,11 @@ pub fn run(c: Ctx, restore: bool) -> Done {
     let ix = scan::index(cat);
     let (logs_skipped, files_skipped) = scan::skipped();
     if logs_skipped + files_skipped > 0 {
-        eprintln!("ttk: {logs_skipped} logs and {files_skipped} files could not be read and were skipped. That is a bug in ttk; `ttk doctor` says how to report it.");
+        eprintln!(
+            "ttk: {} and {} could not be read and were skipped. That is a bug in ttk; `ttk doctor` says how to report it.",
+            ttk_core::words::plural(logs_skipped as u64, "log", "logs"),
+            ttk_core::words::plural(files_skipped as u64, "file", "files")
+        );
     }
     // Matching the chats first lets the scope learn every spelling of the project folder the logs use.
     for s in &ix.sessions {
@@ -164,6 +168,12 @@ pub fn run(c: Ctx, restore: bool) -> Done {
     let e = &ix.entries[find_entry(&ix, &scope, arg)?];
     let versions = replay::replay(&ix, e);
     if versions.is_empty() {
+        if ttk_core::guard::is_listed(&ttk_core::guard::file_key(&e.lower)) {
+            return Err(format!(
+                "This version of ttk failed while rebuilding {}, so it skips that file. `ttk doctor` says how to report it.",
+                e.path
+            ));
+        }
         return Err(format!("The transcripts mention {} but hold none of its content.", e.path));
     }
     let shown = scope.relative(&e.path).to_string();
@@ -212,8 +222,15 @@ pub fn run(c: Ctx, restore: bool) -> Done {
         None => None,
     };
     if restore {
-        // Back to where it was, unless told otherwise.
-        let to = args.get("to").map(str::to_string).unwrap_or_else(|| e.path.clone());
+        // Back to where it was, unless told otherwise. A folder means: into that folder, under the file's name.
+        let to = match args.get("to") {
+            Some(d) if Path::new(d).is_dir() => {
+                let name = e.path.rsplit(['\\', '/']).next().unwrap_or("restored");
+                Path::new(d).join(name).to_string_lossy().into_owned()
+            }
+            Some(t) => t.to_string(),
+            None => e.path.clone(),
+        };
         let to = to.as_str();
         let (n, v) = match chosen {
             Some(x) => x,

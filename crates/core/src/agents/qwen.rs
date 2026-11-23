@@ -127,7 +127,7 @@ fn file_ops(rec: &Value, i: usize, path: &str) -> Vec<Op> {
         return vec![];
     }
     let a = &call["args"];
-    if a["file_path"].as_str().and_then(normalize).is_none_or(|p| !p.eq_ignore_ascii_case(path)) {
+    if a["file_path"].as_str().and_then(normalize).is_none_or(|p| !crate::scan::same_file(&p, path)) {
         return vec![];
     }
     let text = |k: &str| a[k].as_str().map(str::to_string);
@@ -217,7 +217,7 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
                 chat::push(out, B::Agent, t);
             }
             for c in calls(v) {
-                chat::tool(st, out, c["name"].as_str().unwrap_or("tool"), &c["args"]);
+                chat::tool_call(st, out, c["name"].as_str().unwrap_or("tool"), &c["args"], c["id"].as_str());
             }
         }
         ("tool_result", _) if !st.lite => {
@@ -231,7 +231,7 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
                 None => shown.unwrap_or_default(),
             };
             if !t.trim().is_empty() {
-                chat::push(out, B::Detail, t);
+                chat::call_output(st, out, r["callId"].as_str(), t);
             }
         }
         ("system", Some("chat_compression")) => {

@@ -351,8 +351,14 @@ fn writing_a_version_back_never_overwrites() {
     let old = w.run(&["restore", "src/tidewatch/export.py", "--v", "1", "--to", "export-v1.py"]);
     assert_eq!(old.code, 0, "{}", old.err);
     assert!(std::fs::read_to_string(w.project().join("export-v1.py")).unwrap().contains("separator=\",\""));
-    assert_eq!(w.run(&["file", "src/tidewatch/export.py", "--to", "x.py"]).code, 0);
+    let not_here = w.run(&["file", "src/tidewatch/export.py", "--to", "x.py"]);
+    assert!(not_here.code == 2 && not_here.err.contains("ttk restore <path> --v N --to <file>"), "{}", not_here.err);
     assert!(!w.project().join("x.py").exists());
+    // A folder given to --to receives the file under its own name.
+    std::fs::create_dir_all(w.project().join("into")).unwrap();
+    let into = w.run(&["restore", "src/tidewatch/export.py", "--v", "1", "--to", "into"]);
+    assert_eq!(into.code, 0, "{}", into.err);
+    assert!(std::fs::read_to_string(w.project().join("into").join("export.py")).unwrap().contains("separator=\",\""));
 }
 
 #[test]

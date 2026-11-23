@@ -377,7 +377,7 @@ mod tests {
     use crate::chat;
 
     fn block(kind: B, text: &str, flags: u8) -> Block {
-        Block { kind, text: text.to_string(), off: 7, ts: 1000, flags }
+        Block { kind, text: text.to_string(), off: 7, ts: 1000, flags, call: crate::chat::NO_CALL }
     }
 
     #[test]

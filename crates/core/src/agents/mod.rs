@@ -115,6 +115,12 @@ pub fn name_width() -> usize {
     ALL.iter().map(|a| a.name.len()).max().unwrap_or(0)
 }
 
+/// Whether a log is a subagent's: it sits in a folder called `subagents`. Not merely a path that has the word
+/// somewhere in it, such as a project called `subagents-lab`.
+pub fn in_subagents_folder(file: &str) -> bool {
+    Path::new(file).parent().and_then(Path::file_name).is_some_and(|n| n == "subagents")
+}
+
 /// The file name without its extension: the session id for most agents.
 pub fn stem_id(file: &Path) -> String {
     file.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()
@@ -139,5 +145,12 @@ mod tests {
         let mut order: Vec<u8> = super::SNIFF_ORDER.to_vec();
         order.sort_unstable();
         assert_eq!(order, (0..super::COUNT as u8).collect::<Vec<_>>(), "every agent is in the sniff order once");
+    }
+
+    #[test]
+    fn a_subagent_log_is_one_in_a_subagents_folder() {
+        assert!(super::in_subagents_folder("/h/.claude/projects/p/abc/subagents/agent-1.jsonl"));
+        assert!(!super::in_subagents_folder("/h/.claude/projects/-w-subagents-lab/abc.jsonl"));
+        assert!(!super::in_subagents_folder("/home/subagents/.claude/projects/p/abc.jsonl"));
     }
 }

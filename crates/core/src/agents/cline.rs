@@ -181,7 +181,7 @@ fn names(raw: &str, path: &str) -> bool {
         return false;
     }
     if let Some(full) = normalize(raw) {
-        return full.eq_ignore_ascii_case(path);
+        return crate::scan::same_file(&full, path);
     }
     let fold = |p: &str| p.replace('\\', "/").trim_start_matches("./").to_ascii_lowercase();
     let (raw, path) = (fold(raw), fold(path));

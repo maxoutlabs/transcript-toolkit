@@ -180,7 +180,10 @@ mod tests {
     use crate::chat::Block;
 
     fn convo(parts: &[(B, &str)]) -> Convo {
-        let blocks: Vec<Block> = parts.iter().map(|(k, t)| Block { kind: *k, text: t.to_string(), off: 0, ts: 0, flags: 0 }).collect();
+        let blocks: Vec<Block> = parts
+            .iter()
+            .map(|(k, t)| Block { kind: *k, text: t.to_string(), off: 0, ts: 0, flags: 0, call: crate::chat::NO_CALL })
+            .collect();
         Convo::from_blocks(&blocks)
     }
 

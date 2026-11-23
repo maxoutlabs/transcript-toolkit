@@ -73,7 +73,7 @@ impl Redactor {
                 }
             }
         }
-        Redactor { home_names }
+        Redactor { home_names: with_short_forms(home_names) }
     }
 
     /// Returns the cleaned text and how many things were hidden.
@@ -112,6 +112,22 @@ impl Redactor {
         }
         (t, n)
     }
+}
+
+/// Windows also writes a long or spaced user name in its short form: `JOHNSM~1` for `John Smith`.
+fn with_short_forms(mut names: Vec<String>) -> Vec<String> {
+    for u in names.clone() {
+        let short: String = u.chars().filter(|c| !c.is_whitespace() && *c != '.').take(6).collect::<String>().to_uppercase();
+        if (u.chars().count() > 8 || u.contains([' ', '.'])) && short.len() >= 2 {
+            for d in 1..=9 {
+                let s = format!("{short}~{d}");
+                if !names.contains(&s) {
+                    names.push(s);
+                }
+            }
+        }
+    }
+    names
 }
 
 /// Counts the distinct key-shaped strings in the raw bytes of a log: service tokens with a known prefix,
@@ -516,6 +532,14 @@ mod tests {
 
     fn r(s: &str) -> String {
         Redactor { home_names: vec!["alice".into()] }.clean(s).0
+    }
+
+    #[test]
+    fn hides_the_short_form_of_a_long_user_name() {
+        let red = Redactor { home_names: with_short_forms(vec!["Alice Liddell".into()]) };
+        assert_eq!(red.clean(r"C:\Users\ALICEL~1\AppData\x").0, r"C:\Users\<you>\AppData\x");
+        assert_eq!(red.clean(r"C:\Users\Alice Liddell\x").0, r"C:\Users\<you>\x");
+        assert_eq!(with_short_forms(vec!["bob".into()]), vec!["bob".to_string()], "a short name has no other form");
     }
 
     #[test]

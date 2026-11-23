@@ -59,7 +59,13 @@ pub fn latest_release(repo: &str) -> Result<Release, String> {
             null_mut(),
         );
         let mut body = Vec::new();
+        // Each read has its own time limit; this one is for the whole answer, so a server sending a byte at a
+        // time cannot keep the check going for ever.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
         loop {
+            if std::time::Instant::now() > deadline {
+                return Err("GitHub took too long to answer.".to_string());
+            }
             let mut available: u32 = 0;
             if WinHttpQueryDataAvailable(req.0, &mut available) == 0 || available == 0 {
                 break;

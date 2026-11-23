@@ -7,6 +7,12 @@ use ttk_core::export::{self, Format, Level};
 use ttk_core::words::{bytes, commas, plural};
 use ttk_core::{chat, store, vault};
 
+/// A turn number as the brief takes it. A number past the last turn stays past it, instead of wrapping round
+/// to a small one.
+fn turn_number(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
 pub fn run(c: &Ctx) -> Done {
     let Some(id) = c.args.pos.first() else {
         return Err("Say which chat: ttk show <id>   (or `current`, or `last`). List chats: ttk recent".to_string());
@@ -20,12 +26,12 @@ pub fn run(c: &Ctx) -> Done {
     let v = View { s, c: &convo, id: &short, clean: &clean, rel: &rel };
 
     let mut text = if c.args.has("prompts") {
-        brief::prompts(&v, c.args.num("from").unwrap_or(1) as u32, c.budget(6000))
+        brief::prompts(&v, turn_number(c.args.num("from").unwrap_or(1)), c.budget(6000))
     } else if let Some(n) = c.args.num("turn") {
         let blocks = c.args.has("tools").then(|| chat::load(s));
-        brief::turn(&v, n as u32, c.budget(6000), blocks.as_deref())?
+        brief::turn(&v, turn_number(n), c.budget(6000), blocks.as_deref())?
     } else if c.args.has("full") {
-        brief::full(&v, c.args.num("from").unwrap_or(1) as u32, c.budget(8000))
+        brief::full(&v, turn_number(c.args.num("from").unwrap_or(1)), c.budget(8000))
     } else if c.args.has("summary") {
         brief::summaries(&v, c.budget(8000))
     } else {

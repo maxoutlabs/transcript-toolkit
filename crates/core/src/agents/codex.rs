@@ -168,13 +168,13 @@ fn chat_line(v: &Value, st: &mut State, out: &mut Vec<Block>) {
                 let name = p["name"].as_str().unwrap_or("tool");
                 let raw = p["arguments"].as_str().or(p["input"].as_str()).unwrap_or("");
                 let parsed = serde_json::from_str::<Value>(raw).unwrap_or(Value::String(raw.to_string()));
-                chat::tool(st, out, name, &parsed);
+                chat::tool_call(st, out, name, &parsed, p["call_id"].as_str());
             }
             "function_call_output" | "custom_tool_call_output" if !st.lite => {
                 let o = &p["output"];
                 let t = o.as_str().map(str::to_string).unwrap_or_else(|| chat::result_text(&o["content"]));
                 if !t.trim().is_empty() {
-                    chat::push(out, B::Detail, t);
+                    chat::call_output(st, out, p["call_id"].as_str(), t);
                 }
             }
             _ => {}
@@ -197,8 +197,18 @@ fn codex_ops(p: &Value, path: &str) -> Vec<Op> {
     let changes = if p["type"] == "patch_apply_end" { &p["changes"] } else { &p["item"]["changes"] };
     let Some(m) = changes.as_object() else { return vec![] };
     let cwd_free = m.iter().find(|(k, _)| same_path(k, path)).or_else(|| {
-        // Relative keys were resolved against the session folder when indexed.
-        m.iter().find(|(k, _)| path.to_lowercase().ends_with(&k.replace('/', "\\").to_lowercase()))
+        // Relative keys were resolved against the session folder when indexed: the key must be the end of the
+        // path, starting at a folder, so `a.rs` is not taken for `data.rs`.
+        let full = path.replace('\\', "/");
+        m.iter().find(|(k, _)| {
+            let key = k.trim_start_matches("./").replace('\\', "/");
+            let at = full.len().saturating_sub(key.len());
+            !key.is_empty()
+                && at > 0
+                && full.is_char_boundary(at)
+                && full.as_bytes()[at - 1] == b'/'
+                && crate::scan::same_file(&full[at..], &key)
+        })
     });
     let Some((_, c)) = cwd_free else { return vec![] };
     match c["type"].as_str().unwrap_or("") {

@@ -35,7 +35,16 @@ pub static AGENT: Agent = Agent {
     index,
     chat_line,
     talk_line: |_| true,
-    ops: |rec, ev| file_ops(&rec["toolCalls"][ev.blk as usize]),
+    ops: |rec, ev| {
+        let call = &rec["toolCalls"][ev.blk as usize];
+        // The call must be about the file asked for, whatever record it is found in.
+        let about = call["args"]["file_path"].as_str().and_then(normalize).is_some_and(|p| crate::scan::same_file(&p, &ev.path));
+        if about {
+            file_ops(call)
+        } else {
+            vec![]
+        }
+    },
     resume,
     records: Some(records),
 };
@@ -168,11 +177,13 @@ fn records(buf: &[u8]) -> Vec<(u64, Value)> {
                 for m in msgs.values_mut() {
                     m.2 = false;
                 }
-                for m in list {
+                // Each message gets a place of its own: the record's offset and its position in the list,
+                // which stays below the next record's offset.
+                for (i, m) in list.iter().enumerate() {
                     if let Some(id) = m["id"].as_str() {
                         order.retain(|x| x != id);
                         order.push(id.to_string());
-                        msgs.insert(id.to_string(), (off, m.clone(), true));
+                        msgs.insert(id.to_string(), (off + i as u64, m.clone(), true));
                     }
                 }
             }

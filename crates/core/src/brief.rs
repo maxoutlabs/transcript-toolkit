@@ -529,7 +529,7 @@ mod tests {
     use super::*;
 
     fn block(kind: B, text: &str, flags: u8) -> Block {
-        Block { kind, text: text.to_string(), off: 0, ts: 0, flags }
+        Block { kind, text: text.to_string(), off: 0, ts: 0, flags, call: crate::chat::NO_CALL }
     }
 
     fn sample() -> (Session, Convo) {

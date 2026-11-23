@@ -212,7 +212,7 @@ fn file_ops(rec: &Value, path: &str) -> Vec<Op> {
     if let Some(patch) = patch_text(rec) {
         let cwd = rec["_cwd"].as_str().unwrap_or("");
         for (kind, p, body) in patch_sections(patch) {
-            if resolve(&p, cwd).is_some_and(|r| r.eq_ignore_ascii_case(path)) {
+            if resolve(&p, cwd).is_some_and(|r| crate::scan::same_file(&r, path)) {
                 return match kind {
                     'A' => vec![Op::Full { text: add_body(&body), label: "Create" }],
                     'D' => vec![Op::Delete],

@@ -666,6 +666,11 @@ unsafe extern "system" fn proc_(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESUL
         }
         WM_LBUTTONDBLCLK => {
             v.drag = false;
+            // Two quick clicks on the strip are two jumps, not a request to open what is under the text.
+            let x = (l & 0xffff) as i16 as i32;
+            if strip(v) > 0 && x >= v.w - strip(v) {
+                return 0;
+            }
             let id = GetDlgCtrlID(h) as usize;
             SendMessageW(GetParent(h), WM_COMMAND, id | (DBLCLK << 16), h as isize);
             0

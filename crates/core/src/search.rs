@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn a_prompt_from_the_store_is_found_by_its_turn() {
-        let b = |kind: B| Block { kind, text: String::new(), off: 0, ts: 0, flags: 0 };
+        let b = |kind: B| Block { kind, text: String::new(), off: 0, ts: 0, flags: 0, call: crate::chat::NO_CALL };
         let blocks = vec![b(B::Note), b(B::User), b(B::Agent), b(B::Tool), b(B::User), b(B::Agent)];
         let hit = |block: u32, turn: u32| Hit { session: 0, block, turn, kind: B::User, ts: 0, flags: 0, snippet: String::new() };
         assert_eq!(locate(&hit(BY_TURN, 1), &blocks), Some(1));

@@ -197,7 +197,7 @@ What this one does differently: it rebuilds whole files from the logs and says h
 
 - Transcripts are opened read-only, and nothing from them is sent anywhere. `ttk` has no networking code. The app asks GitHub for the latest release only when you click **Check now** or turn on the weekly check ([details](SECURITY.md#what-it-sends)).
 - A restore never overwrites a file that exists, and neither does `ttk export --out`. The app's Save dialogs ask first.
-- `ttk` masks API keys, tokens, passwords, private keys, email addresses and your user name in everything it prints and exports, and the app does the same with **Hide secrets**. Detection is by pattern; read anything before you share it.
+- `ttk` masks API keys, tokens, passwords, private keys, email addresses and your user name in the chats, file versions and briefs it prints or exports, and in `ttk doctor`'s report. The app does the same with **Hide secrets**. `ttk restore` writes a file back exactly as it was. Detection is by pattern; read anything before you share it.
 - **Start with Windows** adds a single value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and removes it when turned off.
 
 Settings, caches and the vault are kept in one data folder: `%LOCALAPPDATA%\TranscriptToolkit` on Windows, `~/Library/Application Support/TranscriptToolkit` on macOS, `~/.local/share/transcript-toolkit` on Linux. The caches hold the text of your conversations, so treat the folder like the transcripts themselves. Delete it to reset everything.
