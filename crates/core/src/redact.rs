@@ -178,6 +178,24 @@ fn private_keys(s: &str, n: &mut usize) -> String {
                 *n += 1;
                 rest = &rest[tail..];
             }
+            // No END line: the key was cut off, by a terminal or a log that shortened it. Mask the header and
+            // every line after it that could be part of the key.
+            (true, _, None) => {
+                let body = a + rest[a..].find('\n').map(|i| i + 1).unwrap_or(rest.len() - a);
+                let mut end = body;
+                for line in rest[body..].split_inclusive('\n') {
+                    let t = line.trim();
+                    let base64 = !t.is_empty() && t.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'='));
+                    if !(base64 || t.starts_with("Proc-Type:") || t.starts_with("DEK-Info:")) {
+                        break;
+                    }
+                    end += line.len();
+                }
+                out.push_str(&rest[..a]);
+                out.push_str("[redacted private key]\n");
+                *n += 1;
+                rest = &rest[end..];
+            }
             _ => {
                 out.push_str(&rest[..a + 11]);
                 rest = &rest[a + 11..];
@@ -526,6 +544,11 @@ mod tests {
         assert_eq!(r("mail me at bob.smith@example.com."), "mail me at [email].");
         assert_eq!(r("C:\\Users\\alice\\proj"), "C:\\Users\\<you>\\proj");
         assert_eq!(r("x\n-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----\ny"), "x\n[redacted private key]\ny");
+        // Cut off before its END line: the key is masked, and what follows it is kept.
+        assert_eq!(
+            r("x\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\nBG5vbmUAAAAEbm9uZQ==\n\nthen I ran it"),
+            "x\n[redacted private key]\n\nthen I ran it"
+        );
         assert_eq!(r("see https://example.com/a@b"), "see https://example.com/a@b");
         assert_eq!(r("git clone git@github.com:owner/repo.git"), "git clone git@github.com:owner/repo.git");
     }

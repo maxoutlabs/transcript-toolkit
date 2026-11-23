@@ -53,6 +53,11 @@ fn side_files(home: &Path, out: &mut Vec<PathBuf>) {
     walk_all(&home.join("paste-cache"), out, 0);
 }
 
+/// A single file or folder name: no separator, drive or parent folder in it.
+fn plain_name(n: &str) -> bool {
+    !n.is_empty() && n != "." && n != ".." && !n.contains(['/', '\\', ':', '\0'])
+}
+
 fn index(buf: &[u8], s: &mut Session) {
     let root = {
         let p = Path::new(&s.file);
@@ -120,6 +125,10 @@ fn index(buf: &[u8], s: &mut Session) {
             let sid = v["sessionId"].as_str().unwrap_or(&stem).to_string();
             let mut add = |raw: &str, b: &Value, s: &mut Session| {
                 let Some(name) = b["backupFileName"].as_str() else { return };
+                // Both come from the log: only plain names, so a log cannot point at a file anywhere else.
+                if !plain_name(name) || !plain_name(&sid) {
+                    return;
+                }
                 let Some(path) = resolve(raw, &s.cwd) else { return };
                 if !seen.insert((path.clone(), name.to_string())) {
                     return;
@@ -323,4 +332,17 @@ fn structured_hunk(h: &Value) -> Hunk {
         classify(l, &mut out);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_backup_name_from_a_log_cannot_leave_the_backup_folder() {
+        assert!(plain_name("3f2a9c@v2") && plain_name("0123abcd-uuid"));
+        for bad in ["", ".", "..", "../x", "a/b", r"a\b", r"C:\Windows\win.ini", "/etc/passwd", "C:x"] {
+            assert!(!plain_name(bad), "{bad}");
+        }
+    }
 }

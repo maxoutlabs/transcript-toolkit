@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// One comparable spelling of a path: forward slashes, no trailing slash, and lower case where the
-/// file system ignores case.
+/// file system ignores case. Only ASCII letters change case, which keeps every byte where it was.
 pub fn fold(p: &str) -> String {
     let mut t = p.trim().replace('\\', "/");
     // The long-path prefix Windows adds when it resolves a path.
@@ -22,7 +22,7 @@ pub fn fold(p: &str) -> String {
         t.pop();
     }
     if cfg!(any(windows, target_os = "macos")) {
-        t = t.to_lowercase();
+        t.make_ascii_lowercase();
     }
     t
 }
@@ -164,6 +164,10 @@ impl Scope {
     /// A path inside the project, written relative to it. Other paths come back unchanged.
     pub fn relative<'a>(&self, path: &'a str) -> &'a str {
         let f = fold(path);
+        // Folding trimmed or shortened the path: its offsets no longer match, so leave it whole.
+        if f.len() != path.len() {
+            return path;
+        }
         for root in self.roots() {
             if under(&f, &root) && f.len() > root.len() {
                 // `fold` only changes separators and case, so byte offsets still line up.

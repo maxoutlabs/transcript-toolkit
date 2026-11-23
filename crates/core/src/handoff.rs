@@ -35,7 +35,9 @@ const ASK: &str = "Tell me in a few lines where that chat left off, then wait fo
 /// Secrets are always masked: the brief is about to be sent to a model.
 pub fn prepare(s: &Session, budget: usize, ttk_available: bool) -> std::io::Result<Handoff> {
     let convo = store::load_one(s);
-    let id = short_id(s);
+    // The id comes from a log (a file name, or a field inside it). It goes into a file name and into the
+    // prompt given to a terminal, so only letters, digits, dashes and underscores are kept.
+    let id: String = short_id(s).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     let red = Redactor::new();
     let scope = project::at(std::path::Path::new(&s.cwd));
     let clean = |t: &str| red.clean(t).0;
@@ -62,6 +64,12 @@ pub fn prepare(s: &Session, budget: usize, ttk_available: bool) -> std::io::Resu
     }
     let skill_prompt = format!("/recall Continue chat {id}. {ASK}");
     Ok(Handoff { brief: text, file, prompt, skill_prompt })
+}
+
+/// Whether a command is safe to give a terminal as it is: letters, digits, spaces and `-_.` only. A resume
+/// command holds a chat's id, which comes from a log, and a log can name its file anything.
+pub fn plain_command(cmd: &str) -> bool {
+    !cmd.trim().is_empty() && cmd.chars().all(|c| c.is_ascii_alphanumeric() || " -_.".contains(c))
 }
 
 /// The agents a chat can be handed to: (name for menus, program to start). `arguments` says how each is
@@ -108,6 +116,15 @@ mod tests {
         // Cargo itself is always on the PATH while the tests run.
         assert!(on_path("cargo"));
         assert!(!on_path("no-such-program-ttk-test"));
+    }
+
+    #[test]
+    fn only_plain_commands_go_to_a_terminal() {
+        assert!(plain_command("claude --resume 3a9e4d17-c8f2-4b6d-a1e3-7f5b2c8d6e33"));
+        assert!(plain_command("pi --session a51c0e3f"));
+        for bad in ["claude --resume x&calc", "codex resume a|b", "qwen --resume a;b", "x %PATH%", "a\"b", "", "  "] {
+            assert!(!plain_command(bad), "{bad}");
+        }
     }
 
     #[test]

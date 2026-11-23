@@ -488,12 +488,16 @@ fn cmd_find(c: &Ctx) -> Done {
 
 fn cmd_vault(args: &Args, now: i64) -> Done {
     let report = |r: &vault::Report| {
+        if r.busy {
+            return "Another update of the vault is running (from the app, or a ttk command in the background). Try again in a moment."
+                .to_string();
+        }
         let mut t = format!("The vault holds {} in {}.", plural(r.kept as u64, "file", "files"), vault::dir().display());
         if r.added > 0 {
             t.push_str(&format!(" {} new.", commas(r.added as u64)));
         }
         if r.bytes_copied > 0 {
-            t.push_str(&format!(" {} had to be copied because the vault is on another drive.", bytes(r.bytes_copied)));
+            t.push_str(&format!(" {} copied: files an agent is still rewriting, or the vault is on another drive.", bytes(r.bytes_copied)));
         }
         if r.orphan_total() > 0 {
             t.push_str(&format!(

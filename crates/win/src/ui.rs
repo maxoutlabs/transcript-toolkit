@@ -1298,6 +1298,25 @@ unsafe fn start_scan() {
     });
 }
 
+/// Makes every piece of background work started against the index in hand count as out of date, so its
+/// result is dropped when it arrives: its chat and file numbers belong to that index.
+unsafe fn forget_pending() {
+    let a = app();
+    a.gen += 1;
+    a.chat_gen += 1;
+    a.preview_gen += 1;
+    a.find_gen += 1;
+    a.search_gen.fetch_add(1, Ordering::SeqCst);
+    a.hits.clear();
+    a.find_blocks.clear();
+    a.find_session = None;
+    a.find_pending = None;
+    a.blocks_for = None;
+    a.open_calls.clear();
+    set_count(a.find_list, 0);
+    tv::set_doc(a.find_view, Doc::default(), false);
+}
+
 unsafe fn on_scan_done(ix: Arc<Index>) {
     let a = app();
     a.scanning = false;
@@ -1306,9 +1325,11 @@ unsafe fn on_scan_done(ix: Arc<Index>) {
         start_update_check(false);
     }
     if IsWindowVisible(a.hwnd) == 0 {
-        // Closed to the tray while scanning: don't hold the index in memory.
+        // Closed to the tray while scanning: don't hold the index in memory, and don't scan again for nobody.
+        a.rescan_after = false;
         return;
     }
+    forget_pending();
     a.path_ix = ix.entries.iter().enumerate().map(|(i, e)| (e.lower.clone(), i as u32)).collect();
     a.ix = Some(ix.clone());
     fill_intro(&ix);
@@ -1329,6 +1350,10 @@ unsafe fn on_scan_done(ix: Arc<Index>) {
     set_status();
     if a.page == PAGE_SET {
         fill_settings();
+    }
+    // The search's results named chats by their place in the old index: ask again in the new one.
+    if a.searched && (!text_of(a.find_q).trim().is_empty() || checked(a.find_prompts)) {
+        run_search();
     }
     if a.rescan_after {
         a.rescan_after = false;
@@ -2343,12 +2368,18 @@ unsafe fn chat_doc(
         let few = seen.iter().filter(|x| !ix.entries[x.0 as usize].noise).count().min(4);
         let shown = if open { seen.len().min(400) } else { few };
         doc.push(&format!("Files ({}):", seen.len()), tv::C_DIM, None);
-        // Inside the chat's own folder a path is shown from that folder down.
-        let root = s.cwd.to_lowercase();
+        // Inside the chat's own folder a path is shown from that folder down. Compared on the path itself,
+        // ignoring ASCII case, so a cut can never fall inside a character.
+        let root = s.cwd.as_str();
         for &(e, n) in seen.iter().take(shown) {
             let en = &ix.entries[e as usize];
-            let inside = !root.is_empty() && en.lower.starts_with(&root) && en.lower[root.len()..].starts_with(['\\', '/']);
-            let path = if inside { &en.path[root.len() + 1..] } else { &en.path[..] };
+            let rel = en
+                .path
+                .get(..root.len())
+                .filter(|head| !root.is_empty() && head.eq_ignore_ascii_case(root))
+                .and_then(|_| en.path.get(root.len()..))
+                .and_then(|rest| rest.strip_prefix(['\\', '/']));
+            let path = rel.unwrap_or(&en.path);
             doc.tag = TAG_FILE | e;
             let mark = if en.disk == Disk::Missing { "missing  " } else { "         " };
             let times = if n > 1 { format!("  x{n}") } else { String::new() };
@@ -2524,7 +2555,7 @@ unsafe fn jump_to_chat(si: u32, at: Option<u64>) {
     let a = app();
     show_page(PAGE_CHAT);
     set_text(a.chat_filter, "");
-    if a.ix.as_ref().is_some_and(|ix| ix.sessions[si as usize].sub) {
+    if a.ix.as_ref().is_some_and(|ix| ix.sessions.get(si as usize).is_some_and(|s| s.sub)) {
         set_check(a.chat_sub, true);
     }
     refresh_chats();
@@ -2602,7 +2633,17 @@ unsafe fn resume_chat() {
         );
         return;
     };
-    let full = format!("cd /d \"{}\" && {cmd}", s.cwd);
+    // The command holds the chat's id, which comes from a log: it goes to a terminal only if it is plain.
+    if !handoff::plain_command(&cmd) {
+        msg(
+            "This chat's id has characters that are not safe to give a terminal, so it is not resumed from here. Continue... starts a new chat from it instead.",
+            MB_ICONINFORMATION,
+        );
+        return;
+    }
+    // The folder is pasted into a shell only if it is a real folder with nothing a shell would read in it.
+    let real_dir = !s.cwd.contains(['"', '%']) && Path::new(&s.cwd).is_dir();
+    let full = if real_dir { format!("cd /d \"{}\" && {cmd}", s.cwd) } else { cmd.clone() };
     copy_text(&full);
     if vault::is_kept(&s.file) && vault::put_back(Path::new(&s.file)).is_none() {
         msg("Could not copy the transcript back to its original location.", MB_ICONERROR);
@@ -2615,7 +2656,8 @@ unsafe fn resume_chat() {
     const NEW_CONSOLE: u32 = 0x10;
     let wt = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Microsoft\\WindowsApps\\wt.exe")).filter(|p| p.exists());
     let started = match wt {
-        Some(wt) => std::process::Command::new(wt).args(["-d", &s.cwd, "cmd", "/k", &cmd]).spawn().is_ok(),
+        // Windows Terminal reads `;` as the start of another command, even inside an argument.
+        Some(wt) => std::process::Command::new(wt).args(["-d", &s.cwd.replace(';', "\\;"), "cmd", "/k", &cmd]).spawn().is_ok(),
         None => std::process::Command::new("cmd.exe").args(["/k", &cmd]).current_dir(&s.cwd).creation_flags(NEW_CONSOLE).spawn().is_ok(),
     };
     status(&if started { format!("Opened a terminal: {cmd}") } else { format!("Could not open a terminal. Command copied: {full}") });
@@ -2691,11 +2733,15 @@ unsafe fn continue_chat() {
         return;
     }
     const NEW_CONSOLE: u32 = 0x10;
-    let script = script.to_string_lossy().to_string();
+    // The script is started by its bare name from its own folder, and changes to the project folder itself, so
+    // neither path is read by a shell: only a name of letters, digits and dots is.
+    let (Some(dir), Some(name)) = (script.parent(), script.file_name().map(|n| n.to_string_lossy().to_string())) else { return };
     let wt = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Microsoft\\WindowsApps\\wt.exe")).filter(|p| p.exists());
     let started = match wt {
-        Some(wt) => std::process::Command::new(wt).args(["-d", &s.cwd, "cmd", "/k", &script]).spawn().is_ok(),
-        None => std::process::Command::new("cmd.exe").args(["/k", &script]).current_dir(&s.cwd).creation_flags(NEW_CONSOLE).spawn().is_ok(),
+        Some(wt) => {
+            std::process::Command::new(wt).args(["-d", &dir.to_string_lossy().replace(';', "\\;"), "cmd", "/k", &name]).spawn().is_ok()
+        }
+        None => std::process::Command::new("cmd.exe").args(["/k", &name]).current_dir(dir).creation_flags(NEW_CONSOLE).spawn().is_ok(),
     };
     if started {
         status(&format!("Opened {name} with a brief of this chat ({size})."));
@@ -2979,6 +3025,13 @@ unsafe fn fill_update() {
 unsafe fn on_vault_done(r: vault::Report, manual: bool) {
     let a = app();
     a.busy_vault = false;
+    if r.busy {
+        // A `ttk` command was updating the vault at the same moment; it did the work.
+        if manual {
+            status("The vault is being updated by ttk at the moment. Try again shortly.");
+        }
+        return;
+    }
     let before = settings::get().orphans;
     let total = r.orphan_total();
     let s = settings::update(|s| {
@@ -2987,7 +3040,7 @@ unsafe fn on_vault_done(r: vault::Report, manual: bool) {
     });
     if total > before && s.notify && a.tray_on {
         let new = total - before;
-        let names: Vec<&str> = (0..3).filter(|&i| r.orphans[i] > 0).map(|i| ["Claude Code", "Codex", "Cursor"][i]).collect();
+        let names: Vec<&str> = (0..r.orphans.len()).filter(|&i| r.orphans[i] > 0).map(|i| agents::get(i as u8).product).collect();
         tray::balloon(
             a.hwnd,
             "Transcripts deleted",
@@ -3128,11 +3181,11 @@ unsafe fn hide_to_tray() {
     a.versions = Vec::new();
     a.blocks = Vec::new();
     a.blocks_for = None;
+    forget_pending();
     a.find_blocks = Vec::new();
     a.hits = Vec::new();
     a.current_chat = None;
     a.current_file = None;
-    a.find_session = None;
     for v in [a.rec_preview, a.file_view, a.chat_view, a.find_view] {
         tv::set_doc(v, Doc::default(), false);
     }
@@ -3312,14 +3365,18 @@ unsafe fn on_command(id: isize, code: u32, from: HWND) {
             None => start_update_check(true),
         },
         (ID_SET_REMOVE, _) => {
-            let i = SendMessageW(a.set_sources, LB_GETCURSEL_, 0, 0);
-            if i < 3 {
-                msg("Only added folders can be removed. Agent folders follow CLAUDE_CONFIG_DIR and CODEX_HOME.", MB_ICONINFORMATION);
+            // The list shows one row per agent first, then the added folders.
+            let Ok(i) = usize::try_from(SendMessageW(a.set_sources, LB_GETCURSEL_, 0, 0)) else { return };
+            if i < agents::COUNT {
+                msg(
+                    "Only added folders can be removed. An agent's own folder is where it keeps its chats; turn the agent off under Vault, Agents to stop keeping them.",
+                    MB_ICONINFORMATION,
+                );
                 return;
             }
             settings::update(|s| {
-                if (i as usize - 3) < s.roots.len() {
-                    s.roots.remove(i as usize - 3);
+                if i - agents::COUNT < s.roots.len() {
+                    s.roots.remove(i - agents::COUNT);
                 }
             });
             fill_settings();
@@ -3393,7 +3450,7 @@ unsafe fn disp_text(id: isize, row: usize, col: i32) -> String {
         ID_VER_LIST => {
             let n = a.versions.len();
             let Some(v) = n.checked_sub(1 + row).and_then(|i| a.versions.get(i)) else { return String::new() };
-            let s = &ix.sessions[v.session as usize];
+            let Some(s) = ix.sessions.get(v.session as usize) else { return String::new() };
             match col {
                 0 => when(a, v.ts),
                 1 => agents::get(s.agent).name.to_string(),
@@ -3414,7 +3471,7 @@ unsafe fn disp_text(id: isize, row: usize, col: i32) -> String {
         }
         ID_FIND_LIST => {
             let Some(h) = a.hits.get(row) else { return String::new() };
-            let s = &ix.sessions[h.session as usize];
+            let Some(s) = ix.sessions.get(h.session as usize) else { return String::new() };
             match col {
                 0 => when(a, if h.ts > 0 { h.ts } else { s.when() }),
                 1 => agents::get(s.agent).name.to_string(),

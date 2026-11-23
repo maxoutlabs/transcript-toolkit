@@ -34,6 +34,8 @@ pub fn dir() -> PathBuf {
 
 #[derive(Default, Debug, Clone)]
 pub struct Report {
+    /// Another update of the vault was running, so this one did nothing.
+    pub busy: bool,
     pub added: usize,
     pub kept: usize,
     pub failed: usize,
@@ -120,8 +122,8 @@ impl Copies {
 }
 
 /// Keeps one file, and moves it between a copy and a link as its original starts or stops changing.
-fn keep_file(src: &Path, dst: &Path, log: bool, r: &mut Report, copies: &mut Copies) {
-    let wrote = keep_one(src, dst, log, r);
+fn keep_file(src: &Path, dst: &Path, r: &mut Report, copies: &mut Copies) {
+    let wrote = keep_one(src, dst, r);
     let Some(key) = copies.key(dst) else { return };
     let listed = copies.set.contains(&key);
     if copy_it(src) {
@@ -160,8 +162,8 @@ fn stamp(m: &fs::Metadata) -> (u64, u128) {
     (m.len(), m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0))
 }
 
-/// Brings one kept file up to date, and says whether it wrote it. `log` is true for transcripts.
-fn keep_one(src: &Path, dst: &Path, log: bool, r: &mut Report) -> bool {
+/// Brings one kept file up to date, and says whether it wrote it.
+fn keep_one(src: &Path, dst: &Path, r: &mut Report) -> bool {
     let Ok(sm) = fs::metadata(src) else { return false };
     let Ok(dm) = fs::metadata(dst) else {
         match dst.parent().filter(|p| fs::create_dir_all(p).is_ok()).and_then(|_| keep(src, dst, !copy_it(src))) {
@@ -189,8 +191,9 @@ fn keep_one(src: &Path, dst: &Path, log: bool, r: &mut Report) -> bool {
     }
     match keep(src, dst, !copy_it(src)) {
         Some(copied) => {
-            // A transcript that got shorter was replaced or cut back. Keep what the vault had beside it.
-            if log && dm.len() > sm.len() {
+            // The new file does not carry on from what the vault had: it was replaced, cut back or rewritten.
+            // Keep the old copy beside it, so nothing the vault held is lost.
+            if !continues(&old, dst) {
                 let mut n = 1;
                 let prev = loop {
                     let mut name = dst.file_name().unwrap_or_default().to_os_string();
@@ -217,9 +220,73 @@ fn keep_one(src: &Path, dst: &Path, log: bool, r: &mut Report) -> bool {
     }
 }
 
+/// Whether the file at `new` carries on from the one at `old`: it holds everything `old` held, in the same
+/// place, apart from a closing bracket or two that a JSON document ends with before more is added. Files up
+/// to 16 MB are compared in full; beyond that the first and last megabyte of the old one.
+fn continues(old: &Path, new: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let (Ok(o), Ok(n)) = (fs::File::open(old), fs::File::open(new)) else { return false };
+    let (Ok(om), Ok(nm)) = (o.metadata(), n.metadata()) else { return false };
+    if om.len() > nm.len() {
+        return false;
+    }
+    // How much of the old file's end to leave out: trailing space and the brackets that close a document.
+    let read_at = |mut f: &fs::File, at: u64, len: usize| -> Option<Vec<u8>> {
+        let mut b = vec![0; len];
+        f.seek(SeekFrom::Start(at)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let tail_len = om.len().min(64) as usize;
+    let Some(tail) = read_at(&o, om.len() - tail_len as u64, tail_len) else { return false };
+    let closing = tail.iter().rev().take_while(|c| c.is_ascii_whitespace() || matches!(c, b']' | b'}')).count() as u64;
+    let end = om.len() - closing;
+    const WHOLE: u64 = 16 << 20;
+    const PART: u64 = 1 << 20;
+    let spans: Vec<(u64, u64)> = if end <= WHOLE { vec![(0, end)] } else { vec![(0, PART), (end - PART, end)] };
+    spans.into_iter().all(|(a, z)| {
+        let len = (z - a) as usize;
+        matches!((read_at(&o, a, len), read_at(&n, a, len)), (Some(x), Some(y)) if x == y)
+    })
+}
+
+/// Held while the vault is updated, so two updates (the app's and a `ttk` command's) never work on the same
+/// files at once. One left behind by a process that ended is taken over after ten minutes.
+struct Lock(PathBuf);
+
+impl Lock {
+    fn take(vault: &Path) -> Option<Lock> {
+        let p = vault.join(".lock");
+        fs::create_dir_all(vault).ok()?;
+        for _ in 0..2 {
+            match fs::OpenOptions::new().write(true).create_new(true).open(&p) {
+                Ok(_) => return Some(Lock(p)),
+                Err(_) => {
+                    let age = fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                    if age.is_some_and(|a| a.as_secs() > 600) {
+                        let _ = fs::remove_file(&p);
+                    } else {
+                        return None;
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
 /// Brings the vault up to date. Never deletes anything already kept.
 pub fn sync() -> Report {
     let vault = dir();
+    let Some(_lock) = Lock::take(&vault) else {
+        return Report { busy: true, orphans: vec![0; agents::count()], ..Default::default() };
+    };
     upgrade(&vault, |f| origin(f).map(|(_, live)| live));
     let mut copies = Copies::load(&vault);
     let on = settings::get().agents;
@@ -234,14 +301,14 @@ pub fn sync() -> Report {
         (a.transcripts)(&home, &mut logs);
         for f in &logs {
             if let Ok(rel) = f.strip_prefix(&home) {
-                keep_file(f, &vroot.join(rel), true, &mut r, &mut copies);
+                keep_file(f, &vroot.join(rel), &mut r, &mut copies);
             }
         }
         let mut side = Vec::new();
         (a.side_files)(&home, &mut side);
         for f in &side {
             if let Ok(rel) = f.strip_prefix(&home) {
-                keep_file(f, &vroot.join(rel), false, &mut r, &mut copies);
+                keep_file(f, &vroot.join(rel), &mut r, &mut copies);
             }
         }
         let mut kept = Vec::new();
@@ -258,14 +325,34 @@ pub fn sync() -> Report {
 
 /// Links `dst` to `src` when `link` is true and the two are on one drive, or else copies it. Returns the
 /// bytes that had to be copied (0 for a link).
+///
+/// A copy is written to a new file of this process's own and then moved into place. Copying straight onto
+/// `dst` would, if `dst` had meanwhile become a link to `src`, empty the agent's own file.
 fn keep(src: &Path, dst: &Path, link: bool) -> Option<u64> {
     if link && fs::hard_link(src, dst).is_ok() {
         return Some(0);
     }
-    let n = fs::copy(src, dst).ok()?;
+    let mut tmp = dst.as_os_str().to_os_string();
+    tmp.push(format!(".{}.ttk-tmp", std::process::id()));
+    let tmp = PathBuf::from(tmp);
+    let _ = fs::remove_file(&tmp);
+    let copied = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .and_then(|mut out| std::io::copy(&mut fs::File::open(src)?, &mut out).map(|n| (n, out)));
+    let Ok((n, out)) = copied else {
+        let _ = fs::remove_file(&tmp);
+        return None;
+    };
     // Give the copy its original's time, so the next update can tell it is still current.
-    if let (Ok(t), Ok(f)) = (fs::metadata(src).and_then(|m| m.modified()), fs::OpenOptions::new().write(true).open(dst)) {
-        let _ = f.set_modified(t);
+    if let Ok(t) = fs::metadata(src).and_then(|m| m.modified()) {
+        let _ = out.set_modified(t);
+    }
+    drop(out);
+    if fs::rename(&tmp, dst).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return None;
     }
     Some(n)
 }
@@ -335,17 +422,60 @@ mod tests {
         fs::create_dir_all(src.parent().unwrap()).unwrap();
         fs::write(&src, "a long first version\n").unwrap();
         let mut r = Report::default();
-        keep_one(&src, &dst, true, &mut r);
+        keep_one(&src, &dst, &mut r);
         assert_eq!((r.added, r.kept), (1, 1));
-        keep_one(&src, &dst, true, &mut r);
+        keep_one(&src, &dst, &mut r);
         assert_eq!((r.added, r.kept), (1, 2));
         // The agent deletes the log and writes a new, shorter file under the same name.
         fs::remove_file(&src).unwrap();
         fs::write(&src, "short\n").unwrap();
-        keep_one(&src, &dst, true, &mut r);
+        keep_one(&src, &dst, &mut r);
         assert_eq!(fs::read_to_string(&dst).unwrap(), "short\n");
         assert_eq!(fs::read_to_string(d.join("vault").join("s.jsonl.earlier-1")).unwrap(), "a long first version\n");
         assert_eq!(r.failed, 0);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_file_that_grows_replaces_its_copy_and_one_that_was_rewritten_is_kept_too() {
+        let d = temp("grow");
+        let (src, dst) = (d.join("live").join("task.json"), d.join("vault").join("task.json"));
+        fs::create_dir_all(src.parent().unwrap()).unwrap();
+        fs::write(&src, "[{\"a\":1}]").unwrap();
+        let mut r = Report::default();
+        keep_one(&src, &dst, &mut r);
+        // More messages: the old copy is part of the new one, so it is not kept twice.
+        fs::write(&src, "[{\"a\":1},{\"b\":2}]").unwrap();
+        keep_one(&src, &dst, &mut r);
+        assert!(!d.join("vault").join("task.json.earlier-1").exists());
+        // Cut back and then made longer than before, as a checkpoint restore and more work do.
+        fs::write(&src, "[{\"c\":3},{\"d\":4},{\"e\":5}]").unwrap();
+        keep_one(&src, &dst, &mut r);
+        assert_eq!(fs::read_to_string(d.join("vault").join("task.json.earlier-1")).unwrap(), "[{\"a\":1},{\"b\":2}]");
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "[{\"c\":3},{\"d\":4},{\"e\":5}]");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_second_update_at_the_same_time_waits_its_turn() {
+        let d = temp("lock");
+        let first = Lock::take(&d).expect("the first update takes the lock");
+        assert!(Lock::take(&d).is_none(), "a second one does not");
+        drop(first);
+        assert!(Lock::take(&d).is_some(), "and can once the first is done");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_copy_onto_a_link_to_the_original_never_touches_the_original() {
+        let d = temp("onto");
+        let (src, dst) = (d.join("a.json"), d.join("b.json"));
+        fs::write(&src, "[1,2,3]").unwrap();
+        fs::hard_link(&src, &dst).unwrap();
+        // What a second update does when the first has just linked the file.
+        assert_eq!(keep(&src, &dst, false), Some(7));
+        assert_eq!(fs::read_to_string(&src).unwrap(), "[1,2,3]");
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "[1,2,3]");
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -356,12 +486,12 @@ mod tests {
         fs::create_dir_all(src.parent().unwrap()).unwrap();
         fs::write(&src, "[1,2,3]").unwrap();
         let mut r = Report::default();
-        keep_one(&src, &dst, true, &mut r);
+        keep_one(&src, &dst, &mut r);
         assert_eq!((r.added, r.bytes_copied), (1, 7));
         // Rewritten in place and shorter: the vault keeps what it had until the next update, which keeps both.
         fs::write(&src, "[1]").unwrap();
         assert_eq!(fs::read_to_string(&dst).unwrap(), "[1,2,3]");
-        keep_one(&src, &dst, true, &mut r);
+        keep_one(&src, &dst, &mut r);
         assert_eq!(fs::read_to_string(&dst).unwrap(), "[1]");
         assert_eq!(fs::read_to_string(d.join("vault").join("ui_messages.json.earlier-1")).unwrap(), "[1,2,3]");
         assert_eq!(r.failed, 0);
@@ -400,19 +530,19 @@ mod tests {
         let (log, kept_log) = (live.join("log.jsonl"), vault.join("log.jsonl"));
         fs::write(&src, "[1,2]").unwrap();
         fs::write(&log, "1\n").unwrap();
-        keep_file(&src, &dst, true, &mut r, &mut copies);
-        keep_file(&log, &kept_log, true, &mut r, &mut copies);
+        keep_file(&src, &dst, &mut r, &mut copies);
+        keep_file(&log, &kept_log, &mut r, &mut copies);
         assert_eq!(r.bytes_copied, 5, "only the file that is rewritten is copied");
         assert!(!follows(&src, &dst) && follows(&log, &kept_log));
         assert!(copies.set.contains("task.json"));
         // A month later it has not changed: it becomes a link.
         age(&src, 60);
         age(&dst, 60);
-        keep_file(&src, &dst, true, &mut r, &mut copies);
+        keep_file(&src, &dst, &mut r, &mut copies);
         assert!(follows(&src, &dst) && copies.set.is_empty());
         // The agent writes it again: a copy once more.
         fs::write(&src, "[1,2,3]").unwrap();
-        keep_file(&src, &dst, true, &mut r, &mut copies);
+        keep_file(&src, &dst, &mut r, &mut copies);
         assert!(!follows(&src, &dst) && copies.set.contains("task.json"));
         copies.save();
         assert_eq!(fs::read_to_string(vault.join("copies.txt")).unwrap(), "task.json\n");
