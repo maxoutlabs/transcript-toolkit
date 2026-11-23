@@ -1,0 +1,33 @@
+name: Support for an agent, or a format that changed
+description: An agent that is not read yet, or one whose new version is read wrongly.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The most useful thing here is the structure of one of the agent's logs, without its content.
+        Run `ttk doctor --shape <file>` on a log and paste the output: it lists record kinds, key names and sizes, and nothing that was said.
+        CONTRIBUTING.md explains how to add an agent, if you would like to write it yourself.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and version
+      placeholder: "Gemini CLI 0.20.0"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where it keeps its chats
+      placeholder: "~/.gemini/tmp/<hash>/chats/session-*.json"
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: Output of `ttk doctor --shape <file>`
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: For example, whether it logs file contents, timestamps or the working folder.

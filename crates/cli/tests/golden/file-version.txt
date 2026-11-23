@@ -1,0 +1,13 @@
+src/tidewatch/export.py, v1 of 3 (Write, exact, 2026-11-12 12:00)
+"""Writes tides as CSV."""
+import csv
+import io
+
+
+def to_csv(tides, separator=","):
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=separator)
+    w.writerow(["time", "height_m", "kind"])
+    for t in tides:
+        w.writerow([t.time, f"{t.height_m:.2f}", t.kind])
+    return out.getvalue()

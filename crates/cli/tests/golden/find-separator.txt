@@ -1,0 +1,13 @@
+7 matches in 2 chats in <ROOT>/work/tidewatch
+
+3a9e4d17  Claude  2 h ago        Add CSV export to the report command
+  turn 3, you: Use a semicolon as the separator instead. Our spreadsheet import expects that.
+  turn 4, agent: The separator is now a semicolon by default, and callers can still pass another one. The header row is always written first; that was already the case and I left it alone...
+  turn 4, summary: ...It lives in src/tidewatch/export.py (to_csv, semicolon separator by default, header row always written) and is reached through render(tides, as_csv=True) in report.py. T...
+  ...2 more in this chat: ttk find separator --chat 3a9e4d17
+
+17938728  Cline   10 days ago    Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...
+  turn 2, you: Leave the README alone. Mention the separator option in the changelog.
+  turn 2, agent: ...NGELOG.md with the three things in 0.1.0, including the separator option. The README is unchanged.
+
+Read around a match: ttk show <id> --turn N

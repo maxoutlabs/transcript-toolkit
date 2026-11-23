@@ -1,0 +1,8 @@
+<ROOT>/work/tidewatch/src/tidewatch/schedule.py
+It is on disk, the same as v3 (the latest).
+
+  v3   2026-11-03 07:00  Claude 2f6b1c9e turn 1   Edit                   reconstructed 14 lines
+  v2   2026-11-03 07:00  Claude 2f6b1c9e turn 1   Edit                   exact         14 lines
+  v1   2026-11-03 07:00  Claude 2f6b1c9e turn 1   Read                   exact         13 lines
+
+Print one: ttk file src/tidewatch/schedule.py --v N     Compare: --diff A B     Put one back: ttk restore src/tidewatch/schedule.py --v N

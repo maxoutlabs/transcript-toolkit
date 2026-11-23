@@ -1,0 +1,9 @@
+No single message has all of those words. These chats in <ROOT>/work/tidewatch have them spread over several messages:
+
+3a9e4d17  Claude  2 h ago        Add CSV export to the report command
+  turn 3, you: Use a semicolon as the separator instead. Our spreadsheet import expects that.
+  turn 4, agent: The separator is now a semicolon by default, and callers can still pass another one. The header row is always written first; that was already the case and I left it alone...
+  turn 5, recap: The CSV export is done and uses semicolons. Negative heights work but are not tested. Next: add that test, then commit.
+  ...2 more in this chat: ttk find semicolon pytest --chat 3a9e4d17
+
+Read around a match: ttk show <id> --turn N

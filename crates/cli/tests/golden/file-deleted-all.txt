@@ -1,0 +1,13 @@
+3 files missing from a folder that still exists:
+  partial        1 change    5 days ago     src/tidewatch/units.py
+  exact          1 change    12 days ago    docs/stations.md
+  exact          1 change    5 weeks ago    src/tidewatch/cache.py
+
+1 file that an agent deleted itself:
+  exact          2 changes   5 days ago     scripts/probe_api.py
+
+2 files whose folder is gone too (a moved or deleted project):
+  exact          1 change    9 days ago     <ROOT>/work/harbor-site/index.html
+  exact          1 change    9 days ago     <ROOT>/work/harbor-site/style.css
+
+See one: ttk file <path>     Put one back: ttk restore <path>

@@ -1,0 +1,30 @@
+Chats from every project (15 of 15, newest first)
+
+3a9e4d17  Claude       2 h ago        4 prompts   Add CSV export to the report command  [tidewatch]
+          last prompt: Does the export handle negative heights? Low water can be below the datum.
+8e0f2a4b  Antigravity  yesterday      2 prompts   Add a --json flag to the report command so other tools can read the ti...  [tidewatch]
+          last prompt: Run the tests.
+9b4e7c21  Copilot      yesterday      2 prompts   Add a --station option to the report  [tidewatch]
+          last prompt: What does the default station mean?
+5e1f3a6b  Codex        2 days ago     2 prompts   Write unit tests for the export module, including negative heights.  [tidewatch]
+          last prompt: Run the tests.
+6d2c9e1a  Gemini       4 days ago     2 prompts   Add a feet option to the tide report  [tidewatch]
+          last prompt: Keep metres as the default and add a test for the feet option.
+6b8a0c3d  Cursor       5 days ago     2 prompts   Refactor the config loader so a missing or empty tidewatch.toml falls ...  [tidewatch]
+          last prompt: An empty file should count as missing too. And delete the probe script.
+c4f1a8d2  VS Code      6 days ago     2 prompts   How render() picks CSV or a table  [tidewatch]
+          last prompt: Add a JSON branch the same way.
+7d9c1e4f  Cursor       9 days ago     1 prompt    Make a one-page site for the harbour office with today's tides.  [harbor-site]
+17938728  Cline        10 days ago    2 prompts   Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...  [tidewatch]
+          last prompt: Leave the README alone. Mention the separator option in the changelog.
+2f6b1c9e  Claude       12 days ago    3 prompts   Fix the timezone bug in the schedule parser  [tidewatch]
+          last prompt: thanks
+17934336  Roo Code     2 weeks ago    1 prompt    Write docs/cache.md: how the station cache works and when it runs out.  [tidewatch]
+e2a7c4b9  Qwen         2 weeks ago    1 prompt    Add fmt.py for showing heights  [tidewatch]
+1d0c8a52  Claude       3 weeks ago    2 prompts   Set up the tidewatch project  [tidewatch]
+          last prompt: Good. Which station id should I use for Boston while testing?
+a51c0e3f  Pi           4 weeks ago    2 prompts   Makefile with test, lint and format  [tidewatch]
+          last prompt: Keep ruff, and add a format target.
+4c7d2e80  Claude       5 weeks ago    1 prompt    Sketch a station lookup cache  [tidewatch]  (kept by the vault; the agent deleted it)
+
+Read one: ttk show <id>     Search them: ttk find <words>

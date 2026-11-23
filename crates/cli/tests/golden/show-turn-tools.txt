@@ -1,0 +1,63 @@
+# Add CSV export to the report command
+Claude Code | <ROOT>/work/tidewatch | 2026-11-12 to 2026-11-15 | 4 prompts (+1 rewound), 1 compaction | log # KB | id 3a9e4d17
+Turn 1 of 5
+
+## You, 2026-11-12 12:00
+Add a CSV export to the report command. Keep the plain table as the default.
+> Read: <ROOT>/work/tidewatch/src/tidewatch/report.py
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/report.py
+  | """Builds the tide report."""
+  | from dataclasses import dataclass
+  | 
+  | 
+  | @dataclass
+  | class Tide:
+  |     time: str
+  |     height_m: float
+  |     kind: str
+  | 
+  | 
+  | def render(tides: list[Tide]) -> str:
+  |     lines = ["time   height  kind"]
+  |     for t in tides:
+  |         lines.append(f"{t.time}  {t.height_m:5.2f}  {t.kind}")
+  |     return "/n".join(lines)
+> Write: <ROOT>/work/tidewatch/src/tidewatch/export.py
+  | content:
+  | """Writes tides as CSV."""
+  | import csv
+  | import io
+  | 
+  | 
+  | def to_csv(tides, separator=","):
+  |     out = io.StringIO()
+  |     w = csv.writer(out, delimiter=separator)
+  |     w.writerow(["time", "height_m", "kind"])
+  |     for t in tides:
+  |         w.writerow([t.time, f"{t.height_m:.2f}", t.kind])
+  |     return out.getvalue()
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/export.py
+  | File created successfully
+> Edit: <ROOT>/work/tidewatch/src/tidewatch/report.py
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/report.py
+  | new_string:
+  | def render(tides: list[Tide], as_csv: bool = False) -> str:
+  |     if as_csv:
+  |         from .export import to_csv
+  | 
+  |         return to_csv(tides)
+  |     lines = ["time   height  kind"]
+  | old_string:
+  | def render(tides: list[Tide]) -> str:
+  |     lines = ["time   height  kind"]
+  | The file has been updated.
+> Bash: python -m pytest -q
+  | command: python -m pytest -q
+  | description: Run the tests
+  | Output too large (48.2KB). Full output saved to: <ROOT>/home/.claude/projects/<ROOT>-work-tidewatch/3a9e4d17-c8f2-4b6d-a1e3-7f5b2c8d6e33/tool-results/toolu_pytest.txt
+  | 
+  | 4 passed in 0.31s
+
+Added the export. `render(tides, as_csv=True)` returns CSV from the new `src/tidewatch/export.py`; the plain table is still the default. The four existing tests pass.
+- Background task: Background command "pip install -e ." finished
+- /model opus

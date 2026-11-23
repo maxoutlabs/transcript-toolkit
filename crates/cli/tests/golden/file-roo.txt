@@ -1,0 +1,6 @@
+docs/cache.md, v2 of 2 (Edit, reconstructed, 2026-10-31 08:04)
+# The station cache
+
+Station lookups are kept in `~/.cache/tidewatch/stations.json`.
+They are used again for a day, then fetched afresh.
+Delete the file to fetch them at once.

@@ -1,0 +1,8 @@
+<ROOT>/work/tidewatch/src/tidewatch/export.py
+It is on disk, and different from every version here (changed outside the agents, or since).
+
+  v3   2026-11-13 08:03  Codex  5e1f3a6b turn 1   Patch                  reconstructed 13 lines
+  v2   2026-11-12 12:26  Claude 3a9e4d17 turn 3   Edit                   exact         12 lines
+  v1   2026-11-12 12:00  Claude 3a9e4d17 turn 1   Write                  exact         12 lines
+
+Print one: ttk file src/tidewatch/export.py --v N     Compare: --diff A B     Put one back: ttk restore src/tidewatch/export.py --v N

@@ -1,0 +1,16 @@
+[package]
+name = "transcript-toolkit-core"
+description = "Reads the transcripts that coding agents store locally: scanning, chats, search, file versions, the vault."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "ttk_core"
+path = "src/lib.rs"
+
+[dependencies]
+memchr.workspace = true
+serde_json.workspace = true

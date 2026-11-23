@@ -1,0 +1,10 @@
+{
+  "name": "transcript-toolkit",
+  "displayName": "Transcript Toolkit",
+  "version": "0.3.0",
+  "description": "Lets the agent look up earlier chats and file versions on this machine through the ttk command.",
+  "author": { "name": "Aadi Joshi" },
+  "license": "MIT",
+  "keywords": ["transcripts", "history", "recall", "sessions"],
+  "skills": ["./crates/cli/skills/"]
+}

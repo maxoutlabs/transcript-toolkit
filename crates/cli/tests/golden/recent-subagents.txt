@@ -1,0 +1,13 @@
+Chats in <ROOT>/work/tidewatch (5 of 5, newest first)
+
+3a9e4d17  Claude       2 h ago        4 prompts   Add CSV export to the report command
+          last prompt: Does the export handle negative heights? Low water can be below the datum.
+8e0f2a4b  Antigravity  yesterday      2 prompts   Add a --json flag to the report command so other tools can read the ti...
+          last prompt: Run the tests.
+9b4e7c21  Copilot      yesterday      2 prompts   Add a --station option to the report
+          last prompt: What does the default station mean?
+5e1f3a6b  Codex        2 days ago     2 prompts   Write unit tests for the export module, including negative heights.
+          last prompt: Run the tests.
+agent-a8  Claude       3 days ago     1 prompt    Find every place that calls render() in this project.
+
+Read one: ttk show <id>     Search them: ttk find <words>     Every project: ttk recent --all

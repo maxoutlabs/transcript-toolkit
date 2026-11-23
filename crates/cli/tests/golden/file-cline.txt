@@ -1,0 +1,9 @@
+CHANGELOG.md: v1 to v2
+@@ line 3 -> 3 @@
+ ## 0.1.0
+ 
+ - `tidewatch report` prints the tide table for a station.
+-- CSV export.
++- CSV export, with `--separator` for other delimiters.
+ - `--station` picks the station to report on.
+ 

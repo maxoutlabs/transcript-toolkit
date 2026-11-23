@@ -1,0 +1,56 @@
+ttk: keep, search and reuse the chat logs that coding agents write to this machine.
+
+  ttk                      what is on this machine: chats, sizes, what is about to be deleted
+  ttk recent               recent chats that belong to the current folder's project
+  ttk find <words>         search what was said in every chat of this project
+  ttk show <id>            one chat as a short brief
+  ttk export <id>          one chat as Markdown, or as a web page to keep or share
+  ttk continue [<id>]      start a new chat from the brief of an earlier one, in any agent
+  ttk file <path>          earlier versions of a file that an agent wrote, edited or read
+  ttk restore <path>       put a version of a file back on disk
+  ttk vault [on|off|sync]  keep a copy of every transcript, so an agent's cleanup cannot remove it
+  ttk add <folder>         also read transcripts kept somewhere else, such as a backup (ttk remove undoes it)
+  ttk skill install        let your agents use ttk (remove, print, status)
+  ttk install              copy ttk into a folder on your PATH
+  ttk doctor               where transcripts were looked for and what was found
+
+Chats
+  <id>                     the first characters of a chat's id, `current` (the chat this command
+                           runs inside) or `last` (the one before it)
+  show <id> --prompts      only what you typed, word for word; --from N starts at turn N
+  show <id> --turn N       one exchange in full; add --tools to include tool output
+  show <id> --full         the whole conversation; --from N continues from turn N
+  show <id> --summary      the summaries the agent wrote when it was compacted
+  export <id>              Markdown: what was said, and one line per tool call. --tools adds tool output
+                           and reasoning; --no-tools keeps only what was said
+  export <id> --html       one web page that opens anywhere, with tool output folded away
+  export <id> --out <file> write it to a file instead of printing it; an existing file is never replaced
+  continue [<id>]          write the brief to a file and print the prompt that points a new chat at it
+  continue --in <agent>    open claude, codex, cursor, gemini or copilot with that prompt (the newest chat if no id is given)
+
+Search
+  find a b                 messages that contain both words; "a b" in quotes is an exact phrase
+  find a --chat <id>       look inside one chat
+  --in prompts|replies|tools   limit to what you typed, what the agent said, or the tool calls it made
+  --in output              search what tools printed as well (slower: reads the raw logs)
+
+Files
+  file <path>              list the versions
+  file <path> --v N        print version N
+  file <path> --diff A B   what changed between two versions (B defaults to the latest; `disk` is the file now)
+  file --deleted           files an agent touched that are no longer on disk
+  restore <path>           write the latest version back where the file was; --v N picks a version,
+                           --to <path> another place. A file that exists is never overwritten.
+
+Options that work in most places
+  --all                    every project, not only the current folder's
+  --agent <name>           claude, codex, cursor, antigravity, gemini, copilot, vscode, cline, roo, kilo,
+                           qwen or pi
+  --since <span>           7d, 12h, 2w, or a date such as 2026-11-01
+  --max <n>                how many results to list
+  --budget <tokens>        how long the answer may be (0 for no limit)
+  --subagents              include the logs of subagents
+  --raw                    do not mask secrets
+  --dir <folder>           act as if run from this folder
+
+Exit status: 0 when something was found, 1 when nothing was, 2 for a mistake in the command.

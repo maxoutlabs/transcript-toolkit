@@ -1,0 +1,2 @@
+src/tidewatch/units.py, v1 of 1 (Edit (fragment), partial, 2026-11-10 06:14)
+FEET_PER_METRE = 3.28084

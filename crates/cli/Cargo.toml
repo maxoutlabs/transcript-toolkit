@@ -1,0 +1,16 @@
+[package]
+name = "transcript-toolkit"
+description = "ttk: keep, search and reuse the chat logs that coding agents write to disk."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ttk"
+path = "src/main.rs"
+
+[dependencies]
+ttk_core.workspace = true
+serde_json.workspace = true

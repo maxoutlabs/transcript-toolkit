@@ -1,0 +1,9 @@
+Makefile, v2 of 2 (Edit, reconstructed, 2026-10-12 07:06)
+test:
+	python -m pytest -q
+
+lint:
+	ruff check src
+
+format:
+	ruff format src

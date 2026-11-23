@@ -1,0 +1,2 @@
+No agent wrote, edited or read a file called `nope.py` in the transcripts on this machine.
+Files that are gone from this project: ttk file --deleted

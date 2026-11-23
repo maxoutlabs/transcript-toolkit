@@ -1,0 +1,32 @@
+name: Something does not work
+description: A wrong result, a crash, a missing chat or file.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste transcripts or their contents here. They usually hold code, file contents and credentials.
+        `ttk doctor --shape <file>` describes a log's structure without any of what it says, and `ttk demo` writes made-up transcripts to reproduce with.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The command you ran or what you clicked. If it happens with `ttk demo` data, say so.
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `ttk doctor`
+      description: It lists where transcripts were looked for and what was found. Check it for anything you do not want to share before posting.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      placeholder: "ttk 0.3.0 on Windows 11 / Ubuntu 24.04 / macOS 15"
+    validations:
+      required: true

@@ -1,0 +1,1 @@
+This chat has turns 1 to 5. List them: ttk show 3a9e4d17 --prompts

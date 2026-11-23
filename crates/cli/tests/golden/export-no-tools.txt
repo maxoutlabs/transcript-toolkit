@@ -1,0 +1,40 @@
+# Add a feet option to the tide report
+
+Gemini CLI | <ROOT>/work/tidewatch | 2026-11-11 | 2 prompts (+1 rewound) | id 6d2c9e1a
+
+*Exported 2026-11-15 by Transcript Toolkit 0.3.0: the conversation.*
+
+## You, 2026-11-11 10:00
+
+Add an option to show heights in feet. @src/tidewatch/report.py
+
+## Agent
+
+I'll put the option in a new module, `cli.py`, then use the exact conversion factor.
+
+Added `--units` to the report command in `src/tidewatch/cli.py`; heights are shown in feet when it is `feet`.
+
+*/stats*
+
+*Session: 2 tool calls, all successful.*
+
+## You, 2026-11-11 10:08 (rewound)
+
+*You went back and retyped this, so the agent did not continue from it.*
+
+Make feet the default.
+
+## Agent (rewound)
+
+Changing the default to feet.
+
+## You, 2026-11-11 10:12
+
+Keep metres as the default and add a test for the feet option.
+
+## Agent
+
+Metres stay. Adding a test for both settings, then running the suite.
+
+Metres stay the default; `test_units.py` checks both settings. All eight tests pass.
+

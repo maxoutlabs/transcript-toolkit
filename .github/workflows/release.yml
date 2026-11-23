@@ -1,0 +1,101 @@
+# Builds the release files when a version tag such as v0.3.0 is pushed, and attaches them to a draft
+# release. Nothing is published until someone reads the draft and presses Publish on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The repository these builds are published from. The app's update check asks it for the latest release.
+  TTK_REPOSITORY: https://github.com/${{ github.repository }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-musl }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    env:
+      # Static Linux builds are linked with the linker that ships with Rust, so no C toolchain is needed.
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: The tag matches the version in Cargo.toml
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build ttk
+        run: cargo build --release --locked -p transcript-toolkit --target ${{ matrix.target }}
+      - name: Build the Windows app
+        if: runner.os == 'Windows'
+        run: cargo build --profile app --locked -p transcript-toolkit-win --target ${{ matrix.target }}
+      # The archives' names leave out the version, so releases/latest/download/<name> always finds the newest.
+      # The folder inside each one says which version it is.
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "transcript-toolkit-$env:VERSION-${{ matrix.target }}"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/ttk.exe, target/${{ matrix.target }}/app/TranscriptToolkit.exe, README.md, LICENSE $name
+          Compress-Archive -Path $name -DestinationPath "transcript-toolkit-${{ matrix.target }}.zip"
+      - name: Package (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          name="transcript-toolkit-$VERSION-${{ matrix.target }}"
+          mkdir "$name"
+          cp target/${{ matrix.target }}/release/ttk README.md LICENSE "$name"
+          tar czf "transcript-toolkit-${{ matrix.target }}.tar.gz" "$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          # The archives only, not the folders they were made from.
+          path: |
+            transcript-toolkit-*.zip
+            transcript-toolkit-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Draft the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum transcript-toolkit-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '$0 ~ "^## " v "( |$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --title "Transcript Toolkit ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*

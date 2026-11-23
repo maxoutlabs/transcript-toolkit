@@ -1,0 +1,7 @@
+<ROOT>/work/tidewatch/src/tidewatch/report.py
+It is on disk, the same as v2 (the latest).
+
+  v2   2026-11-12 12:00  Claude 3a9e4d17 turn 1   Edit                   exact         20 lines
+  v1   2026-10-19 09:00  Claude 1d0c8a52 turn 1   Write                  exact         16 lines
+
+Print one: ttk file report.py --v N     Compare: --diff A B     Put one back: ttk restore report.py --v N

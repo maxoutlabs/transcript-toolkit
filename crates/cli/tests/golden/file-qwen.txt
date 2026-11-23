@@ -1,0 +1,7 @@
+<ROOT>/work/tidewatch/src/tidewatch/fmt.py
+It is on disk, the same as v2 (the latest).
+
+  v2   2026-10-26 05:02  Qwen e2a7c4b9 turn 1   Edit                   reconstructed 5 lines
+  v1   2026-10-26 05:01  Qwen e2a7c4b9 turn 1   Write                  exact         5 lines
+
+Print one: ttk file src/tidewatch/fmt.py --v N     Compare: --diff A B     Put one back: ttk restore src/tidewatch/fmt.py --v N

@@ -1,0 +1,1 @@
+No chat has an id that starts with `ffff`. List chats: ttk recent --all

@@ -1,0 +1,13 @@
+# Write docs/cache.md: how the station cache works and when it runs out.
+Roo Code | <ROOT>/work/tidewatch | 2026-10-31 | 1 prompt | log # KB | id 17934336
+
+--- turn 1 ---
+## You, 2026-10-31 08:00
+Write docs/cache.md: how the station cache works and when it runs out.
+> read: src/tidewatch/cache.py
+
+Lookups are kept for a day in `~/.cache/tidewatch/stations.json`. Writing the page.
+> write: docs/cache.md
+> edit: docs/cache.md
+
+Wrote docs/cache.md: where lookups are kept, for how long, and how to clear them.

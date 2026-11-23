@@ -1,0 +1,16 @@
+# Add CSV export to the report command
+Claude Code | <ROOT>/work/tidewatch | 2026-11-12 to 2026-11-15 | 4 prompts (+1 rewound), 1 compaction | log # KB | id 3a9e4d17
+Turn 1 of 5
+
+## You, 2026-11-12 12:00
+Add a CSV export to the report command. Keep the plain table as the default.
+> Read: <ROOT>/work/tidewatch/src/tidewatch/report.py
+> Write: <ROOT>/work/tidewatch/src/tidewatch/export.py
+> Edit: <ROOT>/work/tidewatch/src/tidewatch/report.py
+> Bash: python -m pytest -q
+
+Added the export. `render(tides, as_csv=True)` returns CSV from the new `src/tidewatch/export.py`; the plain table is still the default. The four existing tests pass.
+- Background task: Background command "pip install -e ." finished
+- /model opus
+
+Tool output is left out. To include it: ttk show 3a9e4d17 --turn 1 --tools

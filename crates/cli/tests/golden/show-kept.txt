@@ -1,0 +1,12 @@
+# Sketch a station lookup cache
+Claude Code | <ROOT>/work/tidewatch | 2026-10-05 | 1 prompt | log # KB | id 4c7d2e80
+Files it touched (1): src/tidewatch/cache.py
+
+## Turn 1, you, 2026-10-05 12:00
+Sketch a cache for station lookups so we do not hit the API every run. A day is fresh enough.
+Agent (1 tool call: Write 1):
+Here is a first version in `src/tidewatch/cache.py`: station lookups are kept in a JSON file under the user's cache folder and reused for a day. It is not wired into the report yet.
+
+More: ttk show 4c7d2e80 --turn N (one exchange in full) | --prompts | --full
+
+The agent has deleted this chat. This is the copy kept by the vault.

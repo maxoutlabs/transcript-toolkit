@@ -1,0 +1,13 @@
+4 matches in 3 chats in <ROOT>/work/tidewatch
+
+3a9e4d17  Claude   2 h ago        Add CSV export to the report command
+  turn 5, you: Does the export handle negative heights? Low water can be below the datum.
+  turn 5, recap: The CSV export is done and uses semicolons. Negative heights work but are not tested. Next: add that test, then commit.
+
+5e1f3a6b  Codex    2 days ago     Write unit tests for the export module, including negative heights.
+  turn 1, you: Write unit tests for the export module, including negative heights.
+
+c4f1a8d2  VS Code  6 days ago     How render() picks CSV or a table
+  turn 1, agent: ...`tests/test_export.py` covers the CSV branch, including negative heights. Both tests pass.
+
+Read around a match: ttk show <id> --turn N

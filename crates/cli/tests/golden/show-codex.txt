@@ -1,0 +1,17 @@
+# Write unit tests for the export module, including negative heights.
+Codex | <ROOT>/work/tidewatch | 2026-11-13 | 2 prompts (+1 rewound), 1 compaction | log # KB | id 5e1f3a6b
+Files it touched (2): src/tidewatch/export.py, tests/test_export.py
+
+## Turn 1, you, 2026-11-13 08:00
+Write unit tests for the export module, including negative heights.
+Agent (1 tool call: shell 1):
+Added `tests/test_export.py` with two tests: the header and a row, and a negative height keeping its sign. I also imported `Iterable` in `export.py` for a type hint I then did not need; say if you want it removed.
+
+-- Compacted here. The agent went on from its own summary: ttk show 5e1f3a6b --summary
+
+## Turn 3, you, 2026-11-13 08:48
+Run the tests.
+Agent (1 tool call: shell 1):
+All six tests pass, the two new ones included.
+
+More: ttk show 5e1f3a6b --turn N (one exchange in full) | --prompts | --full

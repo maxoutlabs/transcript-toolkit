@@ -1,0 +1,50 @@
+# Add CSV export to the report command
+Claude Code | <ROOT>/work/tidewatch | 2026-11-12 to 2026-11-15 | 4 prompts (+1 rewound), 1 compaction | log # KB | id 3a9e4d17
+
+--- turn 1 ---
+## You, 2026-11-12 12:00
+Add a CSV export to the report command. Keep the plain table as the default.
+> Read: <ROOT>/work/tidewatch/src/tidewatch/report.py
+> Write: <ROOT>/work/tidewatch/src/tidewatch/export.py
+> Edit: <ROOT>/work/tidewatch/src/tidewatch/report.py
+> Bash: python -m pytest -q
+
+Added the export. `render(tides, as_csv=True)` returns CSV from the new `src/tidewatch/export.py`; the plain table is still the default. The four existing tests pass.
+- Background task: Background command "pip install -e ." finished
+- /model opus
+
+--- turn 2 ---
+## You, 2026-11-12 12:24 (rewound: you went back and retyped, so the agent did not continue from this)
+use tabs as the separator
+
+Switching the separator to a tab.
+
+--- turn 3 ---
+## You, 2026-11-12 12:26
+Use a semicolon as the separator instead. Our spreadsheet import expects that.
+> Edit: <ROOT>/work/tidewatch/src/tidewatch/export.py
+
+--- turn 4 ---
+## You, 2026-11-12 12:27 (typed while the agent was working)
+also make sure the header row is always written
+
+The separator is now a semicolon by default, and callers can still pass another one. The header row is always written first; that was already the case and I left it alone.
+
+-- Compacted. The agent continued from a summary of the messages above.
+
+## Summary the agent continued from
+This session is being continued from a previous conversation that ran out of context.
+
+The user asked for a CSV export of the tide report. It lives in src/tidewatch/export.py (to_csv, semicolon separator by default, header row always written) and is reached through render(tides, as_csv=True) in report.py. The user first asked for tabs and then went back and chose semicolons because their spreadsheet import expects them. All four tests passed. Nothing is committed.
+
+If you need specific details from before compaction, read the full transcript.
+
+--- turn 5 ---
+## You, 2026-11-15 09:28
+Does the export handle negative heights? Low water can be below the datum.
+> Bash: python -c "from tidewatch.export import to_csv; from tidewatch.report import Tide; print(to_csv([Tide('12:30', -0.12, 'low')]))"
+
+Yes. Heights are written with `f"{t.height_m:.2f}"`, which keeps the sign, so a low of -0.12 m comes out as `-0.12`. There is no test for it yet; Codex was asked to write the export tests, so that case should go there.
+
+## Recap the agent wrote, 2026-11-15 09:59
+The CSV export is done and uses semicolons. Negative heights work but are not tested. Next: add that test, then commit.

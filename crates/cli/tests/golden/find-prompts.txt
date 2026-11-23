@@ -1,0 +1,9 @@
+2 matches in 2 chats in <ROOT>/work/tidewatch
+
+3a9e4d17  Claude  2 h ago        Add CSV export to the report command
+  turn 1, you: Add a CSV export to the report command. Keep the plain table as the default.
+
+17938728  Cline   10 days ago    Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...
+  turn 1, you: ...a CHANGELOG.md with what 0.1.0 has: the report command, CSV export and the station option.
+
+Read around a match: ttk show <id> --turn N

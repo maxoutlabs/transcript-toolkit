@@ -1,0 +1,20 @@
+Chats in <ROOT>/work/tidewatch (8 of 14, newest first)
+
+3a9e4d17  Claude       2 h ago        4 prompts   Add CSV export to the report command
+          last prompt: Does the export handle negative heights? Low water can be below the datum.
+8e0f2a4b  Antigravity  yesterday      2 prompts   Add a --json flag to the report command so other tools can read the ti...
+          last prompt: Run the tests.
+9b4e7c21  Copilot      yesterday      2 prompts   Add a --station option to the report
+          last prompt: What does the default station mean?
+5e1f3a6b  Codex        2 days ago     2 prompts   Write unit tests for the export module, including negative heights.
+          last prompt: Run the tests.
+6d2c9e1a  Gemini       4 days ago     2 prompts   Add a feet option to the tide report
+          last prompt: Keep metres as the default and add a test for the feet option.
+6b8a0c3d  Cursor       5 days ago     2 prompts   Refactor the config loader so a missing or empty tidewatch.toml falls ...
+          last prompt: An empty file should count as missing too. And delete the probe script.
+c4f1a8d2  VS Code      6 days ago     2 prompts   How render() picks CSV or a table
+          last prompt: Add a JSON branch the same way.
+17938728  Cline        10 days ago    2 prompts   Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...
+          last prompt: Leave the README alone. Mention the separator option in the changelog.
+
+Read one: ttk show <id>     Search them: ttk find <words>     Every project: ttk recent --all

@@ -1,0 +1,14 @@
+Transcript Toolkit 0.3.0   (reads this machine only; nothing is sent anywhere)
+
+Found     15 chats, # KB    Claude Code 4, Codex 1, Cursor 2, Antigravity 1, Gemini CLI 1, Copilot CLI 1, VS Code Copilot Chat 1, Cline 1, Roo Code 1, Qwen Code 1, Pi 1   (+1 subagent log)
+Oldest    Claude Code 27 days, Codex 2 days, Cursor 8 days, Antigravity 1 day, Gemini CLI 4 days, Copilot CLI 1 day, VS Code Copilot Chat 6 days, Cline 10 days, Roo Code 15 days, Qwen Code 20 days, Pi 34 days
+At risk   1 Claude Code chat will be deleted within 7 days (Claude Code deletes transcripts after 30 days).
+Vault     off. It still holds 1 chat that the agent has since deleted.
+Signal    # KB of logs hold # KB of conversation (# part in #). The rest is tool output and bookkeeping.
+Compacted 2 compactions in 2 chats. The messages from before are still in the logs.
+Secrets   1 key-shaped string in 1 log, in plain text. ttk masks them in what it prints.
+
+Next      ttk vault on            keep every transcript (mostly hard links, no extra disk space)
+          ttk recent              chats that belong to this folder
+          ttk find "words"        search what was said in every chat
+          ttk help                everything else

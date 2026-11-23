@@ -1,0 +1,7 @@
+/target
+
+# Personal chat exports kept beside the source while working. They contain names, paths and prompts.
+/claude-chat-transcript.md
+/claude-chat-transcript-images/
+/PLAN.md
+/LAUNCH.md

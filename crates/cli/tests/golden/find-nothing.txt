@@ -1,0 +1,2 @@
+Nothing in <ROOT>/work/tidewatch mentions kubernetes.
+Try other words for the same thing, or search every project: add --all. To search what tools printed as well: add --in output

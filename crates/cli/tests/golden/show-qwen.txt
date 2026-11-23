@@ -1,0 +1,35 @@
+# Add fmt.py for showing heights
+Qwen Code | <ROOT>/work/tidewatch | 2026-10-26 | 1 prompt | log # KB | id e2a7c4b9
+Turn 1 of 1
+
+## You, 2026-10-26 05:00
+Add a small module, fmt.py, that formats a tide height for display.
+
+Creating `src/tidewatch/fmt.py`.
+> write_file: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | content:
+  | """Formats tide heights for display."""
+  | 
+  | 
+  | def height(m):
+  |     return f"{m} m"
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | Created src/tidewatch/fmt.py
+
+Two decimal places, as the table uses.
+> edit: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | new_string:
+  |     return f"{m:.2f} m"
+  | old_string:
+  |     return f"{m} m"
+  | Edited src/tidewatch/fmt.py
+> edit: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | file_path: <ROOT>/work/tidewatch/src/tidewatch/fmt.py
+  | new_string:
+  | def depth(m):
+  |     return f"{m:.1f} m"
+  | old_string: def depth(m):
+  | Error: Failed to edit, could not find the string to replace.
+
+`fmt.py` has `height()`, which prints two decimal places. There is no `depth()` to change, so I left that alone.

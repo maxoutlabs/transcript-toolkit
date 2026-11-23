@@ -1,0 +1,2 @@
+Unknown command `undo`. To search past chats: ttk find undo
+All commands: ttk help

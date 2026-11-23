@@ -1,0 +1,9 @@
+# Add CSV export to the report command
+Claude Code | <ROOT>/work/tidewatch | 2026-11-12 to 2026-11-15 | 4 prompts (+1 rewound), 1 compaction | log # KB | id 3a9e4d17
+
+## Summary written after turn 4, 2026-11-14 12:28
+This session is being continued from a previous conversation that ran out of context.
+
+The user asked for a CSV export of the tide report. It lives in src/tidewatch/export.py (to_csv, semicolon separator by default, header row always written) and is reached through render(tides, as_csv=True) in report.py. The user first asked for tabs and then went back and chose semicolons because their spreadsheet import expects them. All four tests passed. Nothing is committed.
+
+If you need specific details from before compaction, read the full transcript.

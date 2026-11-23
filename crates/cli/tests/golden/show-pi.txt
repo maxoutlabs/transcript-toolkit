@@ -1,0 +1,24 @@
+# Makefile with test, lint and format
+Pi | <ROOT>/work/tidewatch | 2026-10-12 | 2 prompts (+1 rewound) | log # KB | id a51c0e3f
+
+--- turn 1 ---
+## You, 2026-10-12 07:00
+Add a Makefile with test and lint targets.
+
+Adding a Makefile.
+> write: Makefile
+
+--- turn 2 ---
+## You, 2026-10-12 07:03 (rewound: you went back and retyped, so the agent did not continue from this)
+Use flake8 for lint.
+> edit: Makefile
+
+## Recap the agent wrote, 2026-10-12 07:05
+Tried flake8 for the lint target, then went back to ruff.
+
+--- turn 3 ---
+## You, 2026-10-12 07:05
+Keep ruff, and add a format target.
+> edit: Makefile
+
+The Makefile has test, lint and format targets; lint stays on ruff.

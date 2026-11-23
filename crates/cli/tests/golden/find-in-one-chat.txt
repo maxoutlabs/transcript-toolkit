@@ -1,0 +1,10 @@
+5 matches in 1 chat in chat 3a9e4d17
+
+3a9e4d17  Claude  2 h ago        Add CSV export to the report command
+  turn 2, you, rewound: use tabs as the separator
+  turn 2, agent: Switching the separator to a tab.
+  turn 3, you: Use a semicolon as the separator instead. Our spreadsheet import expects that.
+  turn 4, agent: The separator is now a semicolon by default, and callers can still pass another one. The header row is always written first; that was already the case and I left it alone...
+  turn 4, summary: ...It lives in src/tidewatch/export.py (to_csv, semicolon separator by default, header row always written) and is reached through render(tides, as_csv=True) in report.py. T...
+
+Read around a match: ttk show <id> --turn N

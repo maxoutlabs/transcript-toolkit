@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --release --locked
+      - name: The Windows app stays under 1 MB
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --profile app -p transcript-toolkit-win --locked
+          $size = (Get-Item target/app/TranscriptToolkit.exe).Length
+          "TranscriptToolkit.exe is $size bytes."
+          if ($size -ge 1MB) { throw "The Windows app has to stay under 1 MB (1,048,576 bytes)." }
+
+  msrv:
+    name: Builds with Rust 1.82
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@ea2be6bc67803fbb48b84cb6f2a6906fec7b749d # 1.82
+        with:
+          toolchain: "1.82"
+      - name: Check
+        run: cargo check --workspace --all-targets --locked

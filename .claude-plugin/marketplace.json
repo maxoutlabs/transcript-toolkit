@@ -1,0 +1,14 @@
+{
+  "name": "transcript-toolkit",
+  "description": "Transcript Toolkit: look up earlier coding-agent chats and file versions on your own machine.",
+  "owner": {
+    "name": "Aadi Joshi"
+  },
+  "plugins": [
+    {
+      "name": "transcript-toolkit",
+      "source": "./",
+      "description": "The recall skill: look up earlier coding-agent chats and file versions with the ttk command. Needs ttk on your PATH."
+    }
+  ]
+}

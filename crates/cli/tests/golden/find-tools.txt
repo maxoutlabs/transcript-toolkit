@@ -1,0 +1,24 @@
+7 matches in 7 chats in <ROOT>/work/tidewatch
+
+3a9e4d17  Claude       2 h ago        Add CSV export to the report command
+  turn 1, tool: Bash: python -m pytest -q
+
+8e0f2a4b  Antigravity  yesterday      Add a --json flag to the report command so other tools can read the ti...
+  turn 2, tool: run_command: python -m pytest -q
+
+9b4e7c21  Copilot      yesterday      Add a --station option to the report
+  turn 1, tool: bash: python -m pytest -q
+
+5e1f3a6b  Codex        2 days ago     Write unit tests for the export module, including negative heights.
+  turn 3, tool: shell: python -m pytest -q
+
+6d2c9e1a  Gemini       4 days ago     Add a feet option to the tide report
+  turn 3, tool: run_shell_command: python -m pytest -q
+
+c4f1a8d2  VS Code      6 days ago     How render() picks CSV or a table
+  turn 1, tool: run_in_terminal: python -m pytest -q -k csv
+
+17938728  Cline        10 days ago    Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...
+  turn 2, tool: command: python -m pytest -q
+
+Read around a match: ttk show <id> --turn N

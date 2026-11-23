@@ -1,0 +1,23 @@
+# Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV export and the station option.
+Cline | <ROOT>/work/tidewatch | 2026-11-05 | 2 prompts | log # KB | id 17938728
+Turn 1 of 2
+
+## You, 2026-11-05 10:00
+Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV export and the station option.
+
+Reading the README first.
+> read: README.md
+> write: CHANGELOG.md
+  | # Changelog
+  | 
+  | ## 0.1.0
+  | 
+  | - `tidewatch report` prints the tide table for a station.
+  | - CSV export.
+  | - `--station` picks the station to report on.
+> edit: README.md (asked first; not shown as approved)
+  | ------- SEARCH
+  | Prints tide tables for a harbour from the public tide API.
+  | =======
+  | Prints tide tables for a harbour from the public tide API. See CHANGELOG.md for what changed.
+  | +++++++ REPLACE

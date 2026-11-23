@@ -1,0 +1,19 @@
+6 matches in 5 chats in <ROOT>/work/tidewatch
+
+3a9e4d17  Claude   2 h ago        Add CSV export to the report command
+  turn 1, output: ...1e3-7f5b2c8d6e33/tool-results/toolu_pytest.txt 4 passed in 0.31s
+  turn 4, summary: ...r spreadsheet import expects them. All four tests passed. Nothing is committed. If you need specific details from before compaction, read the full transcript.
+
+9b4e7c21  Copilot  yesterday      Add a --station option to the report
+  turn 1, output: 10 passed in 0.38s
+
+5e1f3a6b  Codex    2 days ago     Write unit tests for the export module, including negative heights.
+  turn 3, output: 6 passed in 0.28s
+
+6d2c9e1a  Gemini   4 days ago     Add a feet option to the tide report
+  turn 3, output: 8 passed in 0.33s
+
+17938728  Cline    10 days ago    Start a CHANGELOG.md with what 0.1.0 has: the report command, CSV expo...
+  turn 2, output: 10 passed in 0.41s
+
+Read around a match: ttk show <id> --turn N

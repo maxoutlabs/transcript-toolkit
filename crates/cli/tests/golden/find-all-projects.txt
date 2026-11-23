@@ -1,0 +1,19 @@
+6 matches in 5 chats in every project
+
+3a9e4d17  Claude       2 h ago        Add CSV export to the report command  [tidewatch]
+  turn 1, agent: Added the export. `render(tides, as_csv=True)` returns CSV from the new `src/tidewatch/export.py`; the plain table is still the default. The four existing tests pass.
+  turn 4, summary: ...eader row always written) and is reached through render(tides, as_csv=True) in report.py. The user first asked for tabs and then went back and chose semicolons because th...
+
+8e0f2a4b  Antigravity  yesterday      Add a --json flag to the report command so other tools can read the ti...  [tidewatch]
+  turn 1, you: ...flag to the report command so other tools can read the tides.
+
+c4f1a8d2  VS Code      6 days ago     How render() picks CSV or a table  [tidewatch]
+  turn 1, agent: `render(tides, as_csv=True)` hands the rows to `to_csv` in `export.py`; otherwise it builds the plain table. Let me check the tests.
+
+7d9c1e4f  Cursor       9 days ago     Make a one-page site for the harbour office with today's tides.  [harbor-site]
+  turn 1, you: ...ake a one-page site for the harbour office with today's tides.
+
+1d0c8a52  Claude       3 weeks ago    Set up the tidewatch project  [tidewatch]
+  turn 1, you: ...lled tidewatch. It should print a table of high and low tides for a station. Start with the report module and a README.
+
+Read around a match: ttk show <id> --turn N

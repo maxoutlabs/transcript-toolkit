@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli", "crates/win"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.82"
+repository = "https://github.com/maxoutlabs/transcript-toolkit"
+
+[workspace.dependencies]
+memchr = "2"
+serde_json = "1"
+ttk_core = { package = "transcript-toolkit-core", path = "crates/core" }
+
+# Both binaries are built for size: the window has a hard 1 MB budget.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
+
+# The Windows app is released from this profile. Without the machinery for carrying on after a failure it
+# is about a quarter smaller, which is what keeps it under 1 MB. The cost is that a reader failing on a log
+# ends the program; `guard.rs` records the log first, so the next start skips it.
+#   cargo build --profile app -p transcript-toolkit-win
+[profile.app]
+inherits = "release"
+panic = "abort"

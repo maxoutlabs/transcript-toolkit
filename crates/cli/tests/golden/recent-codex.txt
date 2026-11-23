@@ -1,0 +1,6 @@
+Chats in <ROOT>/work/tidewatch (1 of 1, newest first)
+
+5e1f3a6b  Codex  2 days ago     2 prompts   Write unit tests for the export module, including negative heights.
+          last prompt: Run the tests.
+
+Read one: ttk show <id>     Search them: ttk find <words>     Every project: ttk recent --all
