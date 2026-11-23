@@ -89,7 +89,7 @@ fn install_skill(force: bool) -> Done {
         wrote += 1;
     }
     if wrote == 0 && t.is_empty() {
-        out("No agent folder was found (~/.claude, ~/.codex or ~/.cursor), so nothing was installed.\nTo see the skill and place it yourself: ttk skill print");
+        out("No agent folder was found (~/.claude, ~/.codex, ~/.cursor, ~/.gemini, ~/.copilot, ~/.cline, ~/.qwen, ~/.pi or ~/.agents), so nothing was installed.\nTo see the skill and place it yourself: ttk skill print");
         return Ok(false);
     }
     t.push_str(&format!("\n{}\n", path_note()));
@@ -201,7 +201,9 @@ pub fn install(args: &Args) -> Done {
         if cfg!(windows) {
             t.push_str(&format!("\n  PowerShell:  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ';{}', 'User')", dir.display()));
         } else {
-            t.push_str(&format!("\n  echo 'export PATH=\"{}:$PATH\"' >> ~/.profile", dir.display()));
+            // The file a login shell reads: zsh, the macOS default, does not read ~/.profile.
+            let file = if cfg!(target_os = "macos") { "~/.zprofile" } else { "~/.profile" };
+            t.push_str(&format!("\n  echo 'export PATH=\"{}:$PATH\"' >> {file}", dir.display()));
         }
     }
     out(&t);

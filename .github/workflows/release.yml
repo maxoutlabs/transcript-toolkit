@@ -37,11 +37,14 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
-      - name: The tag matches the version in Cargo.toml
+      - name: The tag matches the version everywhere it is written
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"; exit 1; }
+          plugin=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -1)
+          test "$plugin" = "$version" || { echo ".claude-plugin/plugin.json says $plugin, Cargo.toml says $version"; exit 1; }
+          grep -q "^## $version - [0-9]" CHANGELOG.md || { echo "CHANGELOG.md needs a heading '## $version - <date>'"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Build ttk
         run: cargo build --release --locked -p transcript-toolkit --target ${{ matrix.target }}

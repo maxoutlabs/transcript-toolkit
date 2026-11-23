@@ -33,7 +33,7 @@ ttk: keep, search and reuse the chat logs that coding agents write to this machi
   ttk vault [on|off|sync]  keep a copy of every transcript, so an agent's cleanup cannot remove it
   ttk add <folder>         also read transcripts kept somewhere else, such as a backup (ttk remove undoes it)
   ttk skill install        let your agents use ttk (remove, print, status)
-  ttk install              copy ttk into a folder on your PATH
+  ttk install              copy ttk into a folder on your PATH (--to <folder> picks the folder)
   ttk doctor               where transcripts were looked for and what was found
 
 Chats

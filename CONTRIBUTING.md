@@ -84,7 +84,7 @@ Each agent is one file in `crates/core/src/agents/`. `codex.rs` is the shortest 
    - `records`: leave it `None` unless the log is not one JSON record per line, or a later record changes an earlier one, or a record needs another to make sense; `gemini.rs` shows how. A record may carry `_ms` (its time), `_superseded` (on a branch the user left) and anything `ops` needs from elsewhere in the log.
 3. **Add it to `ALL`** in `agents/mod.rs`.
 4. **Add a session to the demo** in `crates/cli/src/demo.rs`, written the way the agent really writes it, and regenerate the golden files. This is the test, and it is also the documentation of the format.
-5. **Say what does not work.** If the agent does not log file reads, or has no timestamps, write that at the top of the file, as the existing ones do. Take a file version only from a tool call the log shows succeeded: a refused or failed edit must not become a version.
+5. **Say what does not work.** If the agent does not log file reads, or has no timestamps, write that at the top of the file, as the existing ones do. Take a file version only from a tool call the log shows succeeded: a refused or failed edit must not become a version. When the log cannot show that (Cursor and Antigravity log no tool results), say so at the top of the file and in the README's table.
 6. **List it** in the README's Supported agents table, the CHANGELOG, the skill's description in `crates/cli/skills/recall/SKILL.md`, the `--agent` line of the help in `crates/cli/src/main.rs` and the app's first page in `crates/win/src/ui.rs`, and raise `CACHE_TAG` in `scan.rs` so caches built without it are rebuilt.
 
 If you cannot write the code, a format description helps just as much: open an issue with the output of `ttk doctor --shape` on one of the agent's logs and where the file was.
@@ -103,13 +103,13 @@ If you cannot write the code, a format description helps just as much: open an i
 
 ## Releasing
 
-1. Set `version` in `Cargo.toml`, and give that version's heading in `CHANGELOG.md` the date instead of "unreleased".
+1. Set `version` in `Cargo.toml` and in `.claude-plugin/plugin.json`, run `cargo check --workspace` so `Cargo.lock` follows, and give that version's heading in `CHANGELOG.md` the date instead of "unreleased". Commit all four.
 2. Push a tag named after it: `git tag v0.3.0 && git push origin v0.3.0`.
-3. The release workflow checks that the tag matches `Cargo.toml`, builds for Windows, Linux and macOS, and attaches the files, their checksums and that version's CHANGELOG section to a draft release.
+3. The release workflow checks that the tag, `Cargo.toml` and `plugin.json` agree and that the CHANGELOG heading has a date, builds for Windows, Linux and macOS, and attaches the files, their checksums and that version's CHANGELOG section to a draft release.
 4. Read the draft and press Publish. The app's update check only sees published releases.
 
 The archives are named without the version (`transcript-toolkit-x86_64-pc-windows-msvc.zip`), so the download links in the README and on the site, which point at `releases/latest/download/`, always find the newest release.
 
-The site is `docs/index.html`, served by GitHub Pages from the `docs` folder of `main` (Settings, Pages). Its download links work out the repository from the page's address, so it needs no editing for a fork or a rename. The repository's social preview (Settings, General) is `docs/images/social.png`.
+The site is `docs/index.html`, served by GitHub Pages from the `docs` folder of `main` (Settings, Pages). Its links point at `maxoutlabs/transcript-toolkit`; on a fork's Pages site a small script points them at the fork instead. After a rename, change them and the `og:` addresses in its head. The repository's social preview (Settings, General) is `docs/images/social.png`.
 
 The screenshots and recordings in `docs/images` show the demo. To make them again, write it with `TTK_NOW=2026-11-15T12:00:00Z ttk demo D:\demo`, so the dates match, and run the scripts in `tools/media` at 125% display scaling, so the sizes match: `screenshots.ps1 -Exe <TranscriptToolkit.exe> -OutDir <folder> -Clicks 3` for the still images, `tour.ps1` for the frames of the app's recording, and `terminal.py <ttk> D:\demo docs/images/terminal.gif` for the terminal's. They send messages only to the app's own windows and never move the mouse. `tour_gif.py <frames> docs/images/tour.gif` makes the app's GIF from those frames. The Python scripts need Pillow.

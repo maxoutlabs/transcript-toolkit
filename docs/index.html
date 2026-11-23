@@ -7,7 +7,9 @@
 <meta name="description" content="Keeps, searches and reuses the chat logs that coding agents write to your disk. One command, ttk, and a Windows app under 1 MB.">
 <meta property="og:title" content="Transcript Toolkit">
 <meta property="og:description" content="Keeps, searches and reuses the chat logs that coding agents write to your disk. One command, ttk, and a Windows app under 1 MB.">
-<meta property="og:image" content="images/social.png">
+<meta property="og:image" content="https://maxoutlabs.github.io/transcript-toolkit/images/social.png">
+<meta property="og:url" content="https://maxoutlabs.github.io/transcript-toolkit/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
     --desk: #008080; --face: #c0c0c0; --light: #ffffff; --shade: #808080; --dark: #000000;
@@ -82,12 +84,12 @@
     <p class="lead">Keeps, searches and reuses the chat logs that coding agents write to your disk: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, VS Code's Copilot Chat, Cline, Roo Code, Kilo Code, Qwen Code, Pi and Antigravity. One command, <code>ttk</code>, for you and for your agents, and a Windows app under 1 MB.</p>
 
     <div class="downloads" id="download">
-      <a class="button main" data-file="transcript-toolkit-x86_64-pc-windows-msvc.zip" href="#download">Windows</a>
-      <a class="button" data-file="transcript-toolkit-x86_64-unknown-linux-musl.tar.gz" href="#download">Linux x86-64</a>
-      <a class="button" data-file="transcript-toolkit-aarch64-unknown-linux-musl.tar.gz" href="#download">Linux ARM</a>
-      <a class="button" data-file="transcript-toolkit-aarch64-apple-darwin.tar.gz" href="#download">macOS Apple silicon</a>
-      <a class="button" data-file="transcript-toolkit-x86_64-apple-darwin.tar.gz" href="#download">macOS Intel</a>
-      <a class="button" data-file="" href="#download">All files and checksums</a>
+      <a class="button main" data-file="transcript-toolkit-x86_64-pc-windows-msvc.zip" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest/download/transcript-toolkit-x86_64-pc-windows-msvc.zip">Windows</a>
+      <a class="button" data-file="transcript-toolkit-x86_64-unknown-linux-musl.tar.gz" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest/download/transcript-toolkit-x86_64-unknown-linux-musl.tar.gz">Linux x86-64</a>
+      <a class="button" data-file="transcript-toolkit-aarch64-unknown-linux-musl.tar.gz" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest/download/transcript-toolkit-aarch64-unknown-linux-musl.tar.gz">Linux ARM</a>
+      <a class="button" data-file="transcript-toolkit-aarch64-apple-darwin.tar.gz" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest/download/transcript-toolkit-aarch64-apple-darwin.tar.gz">macOS Apple silicon</a>
+      <a class="button" data-file="transcript-toolkit-x86_64-apple-darwin.tar.gz" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest/download/transcript-toolkit-x86_64-apple-darwin.tar.gz">macOS Intel</a>
+      <a class="button" data-file="" href="https://github.com/maxoutlabs/transcript-toolkit/releases/latest">All files and checksums</a>
     </div>
     <p class="small">Unpack it: it holds <code>ttk</code>, and on Windows also <code>TranscriptToolkit.exe</code>. Neither needs installing. The Windows files are not signed yet, so SmartScreen may ask before the first run.</p>
     <pre><b>$</b> ttk install          # copy ttk to a folder on your PATH
@@ -106,23 +108,23 @@
 
     <h2>The Windows app</h2>
     <div class="well"><img src="images/tour.gif" width="940" height="620" alt="A recording of the Windows app on made-up chats: the first page with its account of what is on the PC, then the Chats tab stepping prompt by prompt through a chat to where it was compacted, a day chosen in the grid of chats per day, a file's versions in Files, a missing file in Recover, and every prompt typed in Search."></div>
-    <p>Every chat in full, with compactions and rewound prompts marked. Every version of a file that an agent wrote, edited or read, labelled by how complete it is, and files that are gone from disk ready to restore. A vault that keeps every transcript, as hard links that take no extra space.</p>
+    <p>Every chat in full, with compactions and rewound prompts marked. Every version of a file that an agent wrote, edited or read, labelled by how complete it is, and files that are gone from disk ready to restore. A vault that keeps every transcript, as hard links that add next to nothing while the originals exist.</p>
 
     <h2>In the terminal, and for your agent</h2>
     <div class="well"><img src="images/terminal.gif" width="924" height="624" alt="A recording of ttk in a terminal on made-up chats: the account of what is on the machine, a search for the word separator, one exchange of a chat, the versions of report.py, and a deleted file written back."></div>
     <p><code>ttk skill install</code> adds a skill called <code>recall</code> for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, Cline, Qwen Code and Pi. In a new chat you can then say "continue the CSV export work from last week" or "get back report.py as it was before Tuesday", and the agent looks it up.</p>
 
-    <p class="small">Every screenshot and recording here shows a made-up project that <code>ttk demo</code> writes. MIT licence. <a data-repo="" href="#download">Source, documentation and issues on GitHub</a>.</p>
+    <p class="small">Every screenshot and recording here shows a made-up project that <code>ttk demo</code> writes. MIT licence. <a data-repo="" href="https://github.com/maxoutlabs/transcript-toolkit">Source, documentation and issues on GitHub</a>.</p>
   </div>
   <div class="status"><span>12 agents</span><span>1 command</span><span>Windows app under 1 MB</span><span>Nothing sent anywhere</span></div>
 </div>
 <script>
-  // On GitHub Pages the address names the repository: owner.github.io/repository/. The links follow it, so the
-  // page needs no editing for a fork or a rename.
+  // The links above point at this repository. On a fork's GitHub Pages the address names the fork,
+  // owner.github.io/repository/, and the links follow it, so a fork needs no editing.
   (function () {
     var owner = (location.hostname.match(/^([^.]+)\.github\.io$/) || [])[1];
     var repo = location.pathname.split("/").filter(Boolean)[0];
-    if (!owner || !repo) return;
+    if (!owner || !repo || (owner === "maxoutlabs" && repo === "transcript-toolkit")) return;
     var home = "https://github.com/" + owner + "/" + repo;
     document.querySelectorAll("[data-file]").forEach(function (a) {
       var f = a.getAttribute("data-file");

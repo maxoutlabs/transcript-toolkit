@@ -136,8 +136,8 @@ A restored file is labelled by how complete its log is: **exact** (the whole fil
 
 With the vault on, every transcript is kept in the data folder, along with the files a transcript points at: saved tool output, subagent details, file snapshots, pasted text and each agent's session metadata.
 
-- Copies are hard links, so they take no extra disk space while the original exists, and they stay when the agent deletes it. On another drive, plain copies are used instead.
-- A hard link follows a change made to the file in place. That is harmless for logs, which only grow, but some agents write a file again whole: Cline, Roo Code and Kilo Code their task files, for one. So a JSON, YAML or Markdown file that changed in the last 30 days is a real copy instead, renewed when it changes, and when it gets shorter the vault keeps the longer copy beside it. Once such a file has gone 30 days without a change it becomes a link again. These copies take disk space while they last.
+- Copies are hard links: while the original exists, both names share the same data on disk, so the vault adds next to nothing. When the agent deletes the original, the vault's link keeps the data, and from then on it takes the file's size. On another drive, plain copies are used instead.
+- A hard link follows a change made to the file in place. That is harmless for logs, which only grow, but some agents write a file again whole: Cline, Roo Code and Kilo Code their task files, for one. So a JSON, YAML or Markdown file that changed in the last 30 days is a real copy instead, renewed when it changes. When the new content does not carry on from the old (it got shorter, or was rewritten), the old copy is kept beside it as `<name>.earlier-1`. Once such a file has gone 30 days without a change it becomes a link again. These copies take disk space while they last.
 - For logs and settled files, the vault protects against deletion, not against something rewriting them.
 - A chat that exists only in the vault is marked as kept. Its files can still be restored, and Resume copies it back first.
 - `ttk` updates the vault in the background at most every 15 minutes while you use it. In the app, **Start with Windows** keeps it current from the notification area.
@@ -150,14 +150,14 @@ The vault is off until you turn it on. If Claude Code's 30-day deletion is all y
 | --- | --- | --- | --- | --- |
 | Claude Code | Everything | From writes, edits, reads and file snapshots | `claude --resume` | `~/.claude/projects` (`CLAUDE_CONFIG_DIR`) |
 | Codex | Everything | From patches. Codex reads files through the shell, so a file it only edited may come back partial | `codex resume` | `~/.codex/sessions` (`CODEX_HOME`) |
-| Cursor | Prompts, replies and tool calls, but no tool output | From writes, edits and patches. Cursor does not log reads, so a file it only edited may come back partial | | `~/.cursor/projects/*/agent-transcripts` |
+| Cursor | Prompts, replies and tool calls, but no tool output | From writes, edits and patches. Cursor does not log reads, so a file it only edited may come back partial. It logs no tool results either, so an edit you rejected shows as a version too | | `~/.cursor/projects/*/agent-transcripts` |
 | Gemini CLI | Everything | From writes, edits and whole reads | `gemini --resume` | `~/.gemini/tmp/*/chats` (`GEMINI_CLI_HOME`) |
 | Copilot CLI | Everything except what a rewind removed: Copilot CLI deletes those events from its log. Includes logs from versions before 1.0, which current versions no longer open | From creates, edits, patches and whole reads | `copilot --resume` | `~/.copilot/session-state` (`COPILOT_HOME`) |
 | VS Code Copilot Chat | Prompts, replies, reasoning and one line per tool call, including chats from versions that wrote one JSON file per chat | None: edits are logged as ranges of text, not whole files | | `Code/User/workspaceStorage` in `%APPDATA%`, `~/Library/Application Support` or `~/.config`; Insiders and VSCodium too |
 | Cline, Roo Code, Kilo Code | Prompts, replies, reasoning, commands with their output, and one line per tool call. Kilo Code 7 keeps its chats in a database and is not read; the tasks its earlier versions left are | From writes, edits and patches that ran. An edit that asked for approval counts only when the log shows it approved, which older Cline versions do not record; such an edit is marked in the chat | | `Code/User/globalStorage/<extension>/tasks` in `%APPDATA%`, `~/Library/Application Support` or `~/.config`; Insiders, VSCodium, Cursor and Windsurf too |
 | Qwen Code | Everything except subagents' messages. A branch the user went back from is kept and marked | From writes and edits that succeeded | `qwen --resume` | `~/.qwen/projects/*/chats` (`QWEN_HOME`) |
 | Pi | Everything. A branch the user left is kept and marked, with Pi's summary of it | From writes and edits that succeeded | `pi --session` | `~/.pi/agent/sessions` (`PI_CODING_AGENT_SESSION_DIR`) |
-| Antigravity | Prompts, replies and tool calls, cut short by its own log | Only from writes short enough to be logged whole | | `~/.gemini/antigravity/brain` |
+| Antigravity | Prompts, replies and tool calls, cut short by its own log | Only from writes short enough to be logged whole. It logs no tool results, so a write you rejected shows as a version too | | `~/.gemini/antigravity/brain` |
 
 Claude Code, Codex, Cursor, Antigravity and VS Code Copilot Chat have been read from real logs. Gemini CLI, Copilot CLI, Cline, Roo Code, Kilo Code, Qwen Code and Pi are read as their published source and documentation describe, and tested on made-up sessions; they have not met real logs yet.
 
@@ -182,7 +182,7 @@ These read the same logs. Facts are from each project's own README, November 202
 
 Where they are better: deja-vu reads four times as many agents and can bring earlier context into a session without being asked. cass has semantic search and a full terminal UI. Claude Code History Viewer runs on macOS and Linux as well and shows usage and cost. claude-mem writes summaries with a model and adds them on its own.
 
-What this one does differently: it rebuilds whole files from the logs and says how complete each version is, its Windows app is a single 1 MB program with no installer and no runtime, and its vault keeps every transcript at no disk cost while the originals exist.
+What this one does differently: it rebuilds whole files from the logs and says how complete each version is, its Windows app is a single 1 MB program with no installer and no runtime, and its vault keeps every transcript as hard links, which add next to nothing to disk use while the originals exist.
 
 ## Limitations
 
@@ -191,7 +191,7 @@ What this one does differently: it rebuilds whole files from the logs and says h
 - If a file changed outside the agent, the latest logged version may be older than the file on disk. `ttk file` says when the two differ.
 - The vault has only the transcripts that existed when it was last updated.
 - Most log formats are undocumented, and all of them change. A record this version does not understand is skipped, not guessed at.
-- `ttk` has been used on real transcripts on Windows only. On Linux it passes the same tests against the demo transcripts (checked in WSL with Ubuntu 24.04) but has not met real Linux agent logs yet. On macOS it compiles and has not been run. The app is for Windows only.
+- `ttk` has been used on real transcripts on Windows only. On Linux and macOS it passes the same tests against the demo transcripts, in CI and (for Linux) in WSL with Ubuntu 24.04, but it has not met real agent logs there yet. The app is for Windows only.
 
 ## Privacy and safety
 

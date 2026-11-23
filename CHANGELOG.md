@@ -14,10 +14,11 @@ The first public release.
 - `ttk export` writes a chat as Markdown, or as one web page that opens in any browser and fetches nothing. It can hold the conversation, the conversation and one line per tool call, or everything with tool output folded away. It masks secrets and never writes over a file.
 - `ttk continue` hands a chat to a new session in Claude Code, Codex, Cursor, Gemini CLI or Copilot CLI through a brief.
 - `ttk file` lists, prints and compares the versions of a file that agents wrote, edited or read; `ttk file --deleted` lists files that are gone; `ttk restore` writes a version back without ever overwriting a file.
-- `ttk vault` keeps a copy of every transcript and the files it refers to, as hard links. A JSON, YAML or Markdown file that changed in the last 30 days, which an agent may write again whole, is a real copy instead, renewed when it changes, with the longer copy kept beside it when it gets shorter; it becomes a link once it settles. While the vault is on, any `ttk` command updates it in the background at most every 15 minutes.
+- `ttk vault` keeps a copy of every transcript and the files it refers to, as hard links. A JSON, YAML or Markdown file that changed in the last 30 days, which an agent may write again whole, is a real copy instead, renewed when it changes, with the old copy kept beside it when the new content does not carry on from it; it becomes a link once it settles. While the vault is on, a `ttk` command that reads the chats updates it in the background at most every 15 minutes. One update runs at a time.
 - `ttk skill install` lets Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, Cline, Qwen Code and Pi use `ttk` (the `recall` skill).
 - `ttk add` and `ttk remove` choose extra folders to read, such as a backup; the app's Sources list is the same list. A chat that is also in the agent's own folder is listed once.
 - `ttk demo` writes a made-up set of transcripts to try everything on.
+- A mistake in a command is reported, not ignored: an option the command does not use, a word too many, an option with one dash. `ttk find "two words"` looks for the phrase.
 
 ### The Windows app
 
