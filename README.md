@@ -1,4 +1,4 @@
-# Transcript Toolkit
+# <img src="docs/images/logo.svg" width="32" height="32" alt=""> Transcript Toolkit
 
 Keeps, searches and reuses the chat logs that coding agents write to your disk: Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, VS Code's Copilot Chat, Cline, Roo Code, Kilo Code, Qwen Code, Pi and Antigravity. One command, `ttk`, for you and for your agents, and a Windows app under 1 MB.
 
